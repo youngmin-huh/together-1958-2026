@@ -181,7 +181,7 @@ const S = [
   lines:[[0,'94년, 벚꽃 만개한 봄에 아버지와 아들.'],[1,'어디죠?','q']]},
  {t:'photo', img:'s39', ar:991/672, year:'1995', sub:'첫 책',
   lines:[[0,'1995년, 「삶의 의미를 되새기며」란 책을 썼습니다.'],[1,'아버지께서 삶의 의미를 되새길 경륜이 되셨을 즈음,'],[2,'가까운 지인들을 모시고 뜻깊은 출판회를 가졌습니다.']]},
- {t:'photo', img:'s41', ar:976/688, year:'1996', sub:'가을',
+ {t:'photo', img:'s41', ar:976/688, clip:'c6', clipAt:2, year:'1996', sub:'가을',
   lines:[[0,'1996년 가을, 막내아들 호진이도 장성하여'],[0,'사랑하는 사람이 생겼습니다.'],[1,'그 사람은 윤정은 씨, 참으로 아름다운 사람입니다.'],[2,'부모님과 형수님, 조카들과의 한 장면입니다.','s']]},
  {t:'photo', img:'s43', ar:2329/1691, year:'1996', sub:'막내 결혼식',
   lines:[[0,'호진이도 조금 전 그 사람과 결혼을 하였습니다.'],[1,'항상 얄라구지 말썽을 피우던 막내아들 호진,'],[1,'둘이 서로 항상 사랑합니다.'],[2,'참으로 감동 깊은 결혼식입니다.','big']]},
@@ -204,8 +204,8 @@ const S = [
  {t:'photo', img:'s57', ar:1163/789, year:'2004', sub:'미국',
   lines:[[0,'2004년, 누나가 미국으로 발령이 나고'],[0,'부모님을 미국으로 초빙하여 모십니다.'],[1,'승혜는 미국에서 공부하고 있습니다.']]},
  {t:'photo', img:'s58', ar:1193/809, year:'2004', sub:'그랜드캐니언', lines:[[0,'그랜드캐니언입니다.'],[1,'멋지네요!!','big']]},
- {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', color:'s60s', colorAt:2,
-  lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a']]},
+ {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', color:'s60s', colorAt:2, clip:'c7', clipAt:3,
+  lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a'],[3,'이제야 진짜, 다 모였습니다.','big']]},
  {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60s'},
 
  {t:'text', music:2, lines:[[0,'그리고,','big'],[1,'18년이 흘렀습니다.','big']]},
@@ -237,7 +237,8 @@ function build(d, i) {
     const c = el('div', 'center');
     c.append(el('div', 'names', '友雲 허정 · 송필순'), el('h1', '', '함께 걸어온 시간'), el('div', 'span', '1958 — 2008 — 2026'));
     const b = el('button', '', '▶ 시작하기'); b.id = 'start'; b.onclick = e => { e.stopPropagation(); begin(); };
-    c.append(b, el('div', 'hint', '소리를 켜고 보세요 · 화면을 누르면 다음으로 넘어갑니다'));
+    c.append(b, el('div', 'hint', '소리를 켜고 보세요 · 화면을 누르면 다음으로 넘어갑니다'),
+      el('div', 'hint', '<a href="photos.html" onclick="event.stopPropagation()" style="color:var(--gold);text-decoration:none;pointer-events:auto;position:relative;z-index:5">📷 사진 원본 모아보기</a>'));
     s.append(el('div', 'bgblur'), c); s.firstChild.style.backgroundImage = `url(${src('s11c')})`;
   } else if (d.t === 'text') {
     if (d.bg) { const b = el('div', 'bgblur'); b.dataset.bg = d.bg; s.append(b); }
@@ -273,7 +274,7 @@ function build(d, i) {
   } else if (d.t === 'end') {
     const c = el('div', 'center chap');
     c.append(el('div', 'no', '가족 일동'), el('div', 'tt', '감사합니다'),
-      el('div', 'foot', '2008 원작 · 막내아들 호진 &nbsp;|&nbsp; 2026 다시, 그리고 이어서<br>흑백 컬러 복원 · 배경음악: Google Gemini &nbsp;·&nbsp; 움직이는 사진: Wan 2.2<br><span style="cursor:pointer;pointer-events:auto" onclick="go(0)">↺ 처음부터 다시 보기</span>'));
+      el('div', 'foot', '2008 원작 · 막내아들 호진 &nbsp;|&nbsp; 2026 다시, 그리고 이어서<br>흑백 컬러 복원 · 배경음악: Google Gemini &nbsp;·&nbsp; 움직이는 사진: Wan 2.2<br><span style="cursor:pointer;pointer-events:auto" onclick="go(0)">↺ 처음부터 다시 보기</span> &nbsp;·&nbsp; <a href="photos.html" style="color:var(--gold);text-decoration:none;pointer-events:auto">📷 사진 원본 모아보기</a>'));
     s.append(c);
   }
   return s;
@@ -418,7 +419,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- debug: jump to any slide (?debug, #장번호, or the D key) ----------
-const VERSION = '2026-12-13 v6';
+const VERSION = '2026-12-13 v7';
 let debug = false;
 const dSel = document.getElementById('dSel');
 function label(d, i) {
