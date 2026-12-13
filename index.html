@@ -38,6 +38,9 @@ html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden
   mask-image:radial-gradient(circle at 50% 45%, #000 var(--r), transparent calc(var(--r) + 14%));
   --r:-15%; transition:--r 3.2s ease-in-out; }
 .colored .color { --r:130%; }
+.face img.ov { inset:auto; object-fit:fill; opacity:0; transform:scale(2.2) rotate(-8deg);
+  transition:opacity .5s ease, transform .9s cubic-bezier(.2,1.6,.4,1); }
+.ovOn .face img.ov { opacity:1; transform:none; }
 video.clip { opacity:0; transition:opacity 1.2s ease; }
 .moving video.clip { opacity:1; }
 .year { position:absolute; left:max(4vw, 18px); top:max(3.5vh, 16px); font-size:clamp(34px, 7vw, 86px);
@@ -184,14 +187,14 @@ const S = [
  {t:'photo', img:'s57', ar:1163/789, year:'2004', sub:'미국',
   lines:[[0,'2004년, 누나가 미국으로 발령이 나고'],[0,'부모님을 미국으로 초빙하여 모십니다.'],[1,'승혜는 미국에서 공부하고 있습니다.']]},
  {t:'photo', img:'s58', ar:1193/809, year:'2004', sub:'그랜드캐니언', lines:[[0,'그랜드캐니언입니다.'],[1,'멋지네요!!','big']]},
- {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진',
+ {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', ov:{img:'s60x', x:47.25, y:16.89, w:8.21, h:15.49}, ovAt:2,
   lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a']]},
  {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60'},
 
  {t:'text', music:2, lines:[[0,'그리고,','big'],[1,'18년이 흘렀습니다.','big']]},
  {t:'gallery', lines:[[0,'2008 — 2026','s'],[1,'두 분은 할아버지 할머니가 되고, 아이들은 어른이 되고,'],[1,'식탁은 해마다 조금씩 더 길어졌습니다.']]},
- {t:'duo', a:'s11c', b:'v52', la:'1967', lb:'지금', lines:[[0,'그때도,','big'],[1,'지금도.','big']]},
- {t:'text', lines:[[0,'아버지, 어머니.','big'],[1,'1958년 겨울부터 함께 걸어오신 68년,'],[2,'그 길 위에 우리 모두가 있습니다.'],[3,'사랑합니다.','big'],[4,'오래오래 건강하세요.']], bg:'v52'},
+ {t:'duo', a:'s11c', b:'v52', la:'1967', lb:'그리고 훗날', lines:[[0,'그때도,','big'],[1,'언제나 함께.','big']]},
+ {t:'text', lines:[[0,'아버지, 어머니.','big'],[1,'1958년 겨울부터 두 분이 함께 걸어오신 길,'],[2,'그 길 위에 우리 모두가 있습니다.'],[3,'고맙습니다. 사랑합니다.','big'],[4,'늘 기억하겠습니다.']], bg:'v52'},
  {t:'end'},
 ];
 
@@ -206,7 +209,7 @@ const lineEls = (lines) => lines.map(([s, txt, c]) => { const p = el('p', 'l' + 
 function stepsOf(d) {
   let n = 0;
   (d.lines || []).forEach(l => n = Math.max(n, l[0]));
-  ['colorAt', 'clipAt', 'flipAt'].forEach(k => { if (d[k] != null) n = Math.max(n, d[k]); });
+  ['colorAt', 'clipAt', 'flipAt', 'ovAt'].forEach(k => { if (d[k] != null) n = Math.max(n, d[k]); });
   if (d.t === 'gallery') n = Math.max(n, 2);
   return n + 1;
 }
@@ -234,6 +237,7 @@ function build(d, i) {
     front.append(lz(d.img));
     if (d.color) front.append(lz(d.color, 'color'));
     if (d.clip) { const v = el('video', 'clip'); Object.assign(v, {src: `clip/${d.clip}.mp4`, muted: true, loop: true, playsInline: true, preload: 'none'}); v.setAttribute('playsinline', ''); front.append(v); }
+    if (d.ov) { const o = lz(d.ov.img, 'ov'); Object.assign(o.style, {left: d.ov.x + '%', top: d.ov.y + '%', width: d.ov.w + '%', height: d.ov.h + '%'}); front.append(o); }
     kb.append(front);
     if (d.back) { const b = el('div', 'face back'); b.append(lz(d.back)); kb.append(b); }
     f.append(kbw);
@@ -264,6 +268,7 @@ function apply() {
   s.querySelectorAll('.l').forEach(p => p.classList.toggle('show', +p.dataset.s <= step));
   if (d.colorAt != null) s.classList.toggle('colored', step >= d.colorAt);
   if (d.flipAt != null) s.classList.toggle('flipped', step >= d.flipAt);
+  if (d.ovAt != null) s.classList.toggle('ovOn', step >= d.ovAt);
   if (d.clip) {
     const v = s.querySelector('video'), on = step >= d.clipAt;
     s.classList.toggle('moving', on);
