@@ -63,30 +63,85 @@ const texL = new THREE.TextureLoader();
 const loadTex = u => new Promise(r => texL.load(u, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; r(t); }));
 const loadImg = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = u; });
 
-// ---------- projective material: paints the empty-sofa photo onto my geometry from the photo camera ----------
+// ---------- extra projectors: my CG render from each of these spots, repainted by Gemini as a 1996 photo ----------
+const GW = 1344, GH = 768, NV = 4;
+const VIEWS = [
+  { n: 'left',  x: 1.3,  z: 1.0,  yaw: -1.05, pitch: 0,     hfov: 84 },
+  { n: 'front', x: 0.2,  z: -1.6, yaw: Math.PI, pitch: -0.12, hfov: 90 },
+  { n: 'right', x: -1.2, z: 0.9,  yaw: 1.1,   pitch: 0,     hfov: 84 },
+  { n: 'back',  x: 0.3,  z: 1.35, yaw: 0,     pitch: -0.14, hfov: 92 },
+];
+function viewCam(v) {
+  const a = GW / GH, c = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(v.hfov / 2)) / a)), a, 0.05, 30);
+  c.rotation.order = 'YXZ'; c.position.set(v.x, 0, v.z); c.rotation.set(-v.pitch, -v.yaw, 0); c.updateMatrixWorld(); c.updateProjectionMatrix(); return c;
+}
+const PCAM = VIEWS.map(viewCam);
+const PDEP = VIEWS.map(() => new THREE.WebGLRenderTarget(1024, 586, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }));
+const SH = { vOn: { value: 0 } };               // shared uniform objects (same object in every material)
+for (let i = 0; i < NV; i++) {
+  SH['vt' + i] = { value: null }; SH['vd' + i] = { value: PDEP[i].texture };
+  SH['vpv' + i] = { value: new THREE.Matrix4().multiplyMatrices(PCAM[i].projectionMatrix, PCAM[i].matrixWorldInverse) };
+  SH['vcp' + i] = { value: PCAM[i].position.clone() };
+}
+const VS = `
+  varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+  void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv;
+               gl_Position = projectionMatrix * viewMatrix * w; }`;
+// distance from a projector, packed into RGB8 (for occlusion tests)
+const PACK = `vec3 pack(float v){ vec3 e = fract(min(v, .9999) * vec3(1., 255., 65025.)); e -= e.yzz * vec3(1./255., 1./255., 0.); return e; }`;
+const depMat = (alpha) => new THREE.ShaderMaterial({
+  uniforms: { cp: { value: new THREE.Vector3() }, map: { value: null } }, side: THREE.DoubleSide,
+  vertexShader: VS, fragmentShader: `uniform vec3 cp; uniform sampler2D map; varying vec3 vW; varying vec2 vUv; ${PACK}
+    void main(){ ${alpha ? 'if (texture2D(map, vUv).a < .5) discard;' : ''} gl_FragColor = vec4(pack(length(vW - cp) / 12.), 1.); }` });
+
+// ---------- projective material: paints the photo (and the repainted views) onto my geometry ----------
 function projMat(map, fallback, opts = {}) {
+  let decl = '', body = '';
+  for (let i = 0; i < NV; i++) {
+    decl += `uniform sampler2D vt${i}; uniform sampler2D vd${i}; uniform mat4 vpv${i}; uniform vec3 vcp${i};\n`;
+    body += `addView(vt${i}, vd${i}, vpv${i}, vcp${i}, n, acc, ws);\n`;
+  }
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, fb: { value: new THREE.Color(fallback) }, th: { value: TH }, tv: { value: TV },
-                fbTex: { value: opts.fbTex || null }, useFbTex: { value: opts.fbTex ? 1 : 0 }, rep: { value: opts.rep || new THREE.Vector2(1, 1) }, sh: { value: opts.shade || 0 } },
-    vertexShader: `
-      varying vec3 vW; varying vec3 vN; varying vec2 vUv;
-      void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv;
-                   gl_Position = projectionMatrix * viewMatrix * w; }`,
+    uniforms: { ...SH, map: { value: map }, fb: { value: new THREE.Color(fallback) }, th: { value: TH }, tv: { value: TV },
+                fbTex: { value: opts.fbTex || null }, useFbTex: { value: opts.fbTex ? 1 : 0 }, rep: { value: opts.rep || new THREE.Vector2(1, 1) }, sh: { value: opts.shade || 0 },
+                p0: { value: opts.p0 ?? 1 }, useV: { value: opts.views ?? 1 }, ao: { value: opts.ao || 0 } },
+    vertexShader: VS,
     fragmentShader: `
-      uniform sampler2D map; uniform sampler2D fbTex; uniform int useFbTex; uniform vec2 rep; uniform float sh; uniform vec3 fb; uniform float th, tv;
+      uniform sampler2D map; uniform sampler2D fbTex; uniform int useFbTex; uniform vec2 rep; uniform float sh; uniform vec3 fb; uniform float th, tv; uniform float vOn; uniform float p0; uniform float useV; uniform float ao;
+      ${decl}
       varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+      void addView(sampler2D t, sampler2D d, mat4 pv, vec3 cp, vec3 n, inout vec3 acc, inout float ws){
+        vec4 c = pv * vec4(vW, 1.);
+        vec2 uv = c.xy / max(c.w, 1e-4) * .5 + .5;
+        vec3 col = texture2D(t, uv).rgb;
+        float s = dot(texture2D(d, uv).rgb, vec3(1., 1./255., 1./65025.)) * 12.;
+        vec3 to = cp - vW; float dist = length(to);
+        float f = dot(n, to / dist);
+        float e = min(min(uv.x, 1. - uv.x), min(uv.y, 1. - uv.y));
+        float w = step(0., c.w) * smoothstep(0., .14, e) * smoothstep(.03, .3, f) * f * step(dist, s + .06 + .02 * dist) / dist;
+        w *= 1. - step(.9, sh) * smoothstep(.15, .3, dot(col, vec3(.3, .59, .11)));   // black sofa never takes wall pixels
+        acc += w * col; ws += w;
+      }
       void main(){
         vec3 base = fb;
         if (useFbTex == 1) base *= texture2D(fbTex, vUv * rep).rgb;
-        vec3 n = normalize(vN); base *= mix(1., 0.55 + 0.6 * max(dot(n, normalize(vec3(-0.5, 0.8, 0.6))), 0.), sh);
-        vec3 col = base;
-        float facing = dot(normalize(vN), normalize(-vW));
-        if (vW.z < -0.05 && (facing > 0.02 || sh > 0.5)) {
-          vec2 uv = vec2(0.5 + 0.5 * (vW.x / -vW.z) / th, 0.5 + 0.5 * (vW.y / -vW.z) / tv);
-          float e = min(min(uv.x, 1. - uv.x), min(uv.y, 1. - uv.y));
-          float k = smoothstep(0.0, 0.035, e) * mix(smoothstep(0.02, 0.25, facing), 1., sh);
-          if (e > 0.) col = mix(base, texture2D(map, uv).rgb, k);
+        if (ao > 0.) {   // plain ceiling: brighter under the lamp, soft shade into the walls
+          float dw = min(min(vW.x - (${LEFT_X.toFixed(2)}), ${RIGHT_X.toFixed(2)} - vW.x), min(vW.z - (${WALL_Z.toFixed(2)}), ${FRONT_Z.toFixed(2)} - vW.z));
+          base *= (0.86 + 0.14 * smoothstep(0., .9, dw)) * (1. + .08 * exp(-dot(vW.xz - vec2(.35, -.6), vW.xz - vec2(.35, -.6)) * .6));
         }
+        vec3 n = normalize(vN); base *= mix(1., 0.55 + 0.6 * max(dot(n, normalize(vec3(-0.5, 0.8, 0.6))), 0.), sh);
+        vec3 acc = vec3(0.); float ws = 0.;
+        // the real photo, from the 1996 camera at the origin: always wins where it can see
+        float facing = dot(n, normalize(-vW));
+        vec2 uv0 = vec2(0.5 + 0.5 * (vW.x / -vW.z) / th, 0.5 + 0.5 * (vW.y / -vW.z) / tv);
+        float e0 = min(min(uv0.x, 1. - uv0.x), min(uv0.y, 1. - uv0.y));
+        vec3 c0 = texture2D(map, uv0).rgb;
+        float w0 = p0 * step(.05, -vW.z) * smoothstep(0., .035, e0) * mix(smoothstep(.02, .25, facing), 1., sh * (1. - vOn * useV));
+        w0 *= 1. - step(.9, sh) * smoothstep(.15, .3, dot(c0, vec3(.3, .59, .11)));
+        if (vOn * useV > .5) { ${body} }
+        vec3 views = ws > 0. ? acc / ws : base;
+        vec3 col = mix(base, views, clamp(ws * 8., 0., 1.));
+        col = mix(col, c0, w0);
         gl_FragColor = vec4(col, 1.);
         #include <colorspace_fragment>
       }`,
@@ -129,8 +184,11 @@ function decodeDepth(img, lo, hi) {
   return { w: img.width, h: img.height, d: out };
 }
 
-const [meta, bgTex, fgTex, fgDepthImg] = await Promise.all([
-  fetch('room/meta.json').then(r => r.json()), loadTex('room/bg.jpg'), loadTex('room/fg.webp'), loadImg('room/fg_depth.png')]);
+const NOAI = location.search.includes('noai');
+const [meta, bgTex, fgTex, fgDepthImg, ...vTex] = await Promise.all([
+  fetch('room/meta.json').then(r => r.json()), loadTex('room/bg.jpg'), loadTex('room/fg.webp'), loadImg('room/fg_depth.png'),
+  ...(NOAI ? [] : VIEWS.map(v => loadTex(`room/v_${v.n}.jpg`)))]);
+vTex.forEach((t, i) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; SH['vt' + i].value = t; });
 
 const WALL = 0xe4e3de, FLOORC = 0xd9c7a2, LEATHER = 0x22292b;
 const wallMat = projMat(bgTex, WALL, { fbTex: wallGrain, rep: new THREE.Vector2(3, 3) });
@@ -140,25 +198,26 @@ const sofaMat = projMat(bgTex, LEATHER, { fbTex: leather, rep: new THREE.Vector2
 // room shell
 const RW = RIGHT_X - LEFT_X, RD = FRONT_Z - WALL_Z, RH = CEIL - FLOOR, CX = (LEFT_X + RIGHT_X) / 2, CZ = (WALL_Z + FRONT_Z) / 2;
 plane(RW, RH, wallMat, new THREE.Vector3(CX, (FLOOR + CEIL) / 2, WALL_Z), 0, 0, 40);                       // back wall (photo)
-const floor = plane(RW, RD, floorMat, new THREE.Vector3(CX, FLOOR, CZ), 0, -Math.PI / 2, 40);              // floor
-const sideWall = new THREE.MeshBasicMaterial({ color: 0xdedbd2, map: wallGrain });
+const floor = plane(RW, RD, NOAI ? floorMat : projMat(bgTex, 0xbf9f6e, { fbTex: jangpan, rep: new THREE.Vector2(6, 6), p0: 0 }), new THREE.Vector3(CX, FLOOR, CZ), 0, -Math.PI / 2, 40);              // floor
+const sideWall = NOAI ? new THREE.MeshBasicMaterial({ color: 0xdedbd2, map: wallGrain }) : projMat(bgTex, 0xe2dcd5, { fbTex: wallGrain, rep: new THREE.Vector2(3, 3) });
 plane(RD, RH, sideWall, new THREE.Vector3(LEFT_X, (FLOOR + CEIL) / 2, CZ), Math.PI / 2);
 plane(RD, RH, sideWall, new THREE.Vector3(RIGHT_X, (FLOOR + CEIL) / 2, CZ), -Math.PI / 2);
 plane(RW, RH, sideWall, new THREE.Vector3(CX, (FLOOR + CEIL) / 2, FRONT_Z), Math.PI);
-plane(RW, RD, new THREE.MeshBasicMaterial({ color: 0xf2f0ea, map: wallGrain }), new THREE.Vector3(CX, CEIL, CZ), 0, Math.PI / 2);
+plane(RW, RD, NOAI ? new THREE.MeshBasicMaterial({ color: 0xf2f0ea, map: wallGrain }) : projMat(bgTex, 0xd3cac0, { fbTex: wallGrain, rep: new THREE.Vector2(3, 3), views: 0, ao: 1 }), new THREE.Vector3(CX, CEIL, CZ), 0, Math.PI / 2);
 // baseboards
-const mold = new THREE.MeshLambertMaterial({ color: 0x6b4a2e });
-box(0.02, 0.08, RD, mold, LEFT_X + 0.01, FLOOR + 0.04, CZ); box(0.02, 0.08, RD, mold, RIGHT_X - 0.01, FLOOR + 0.04, CZ);
-box(RW, 0.08, 0.02, mold, CX, FLOOR + 0.04, FRONT_Z - 0.01);
+const mold = NOAI ? new THREE.MeshLambertMaterial({ color: 0x6b4a2e }) : projMat(bgTex, 0x6b4a2e);
+if (NOAI) { box(0.02, 0.08, RD, mold, LEFT_X + 0.01, FLOOR + 0.04, CZ); box(0.02, 0.08, RD, mold, RIGHT_X - 0.01, FLOOR + 0.04, CZ);
+  box(RW, 0.08, 0.02, mold, CX, FLOOR + 0.04, FRONT_Z - 0.01); }
 
 // sofas (my proxies; the photo paints them)
 const L = [[2.58, FLOOR], [2.60, -0.60], [2.70, -0.55], [3.12, -0.47], [3.18, -0.30], [3.24, 0.02], [3.34, 0.07], [3.50, 0.03], [3.56, FLOOR]];
-sofa(-1.62, 0.36, L, sofaMat);
+sofa(-1.30, 0.36, L, sofaMat);
 const R = [[2.70, FLOOR], [2.72, -0.57], [2.82, -0.52], [3.20, -0.45], [3.26, -0.28], [3.30, 0.03], [3.40, 0.08], [3.54, 0.04], [3.58, FLOOR]];
 sofa(0.36, 2.62, R, sofaMat);
 const ARM = h => [[0, FLOOR], [0, h - 0.06], [0.06, h], [0.84, h], [0.92, h - 0.06], [0.92, FLOOR]];
-function arm(x0, x1, z0, h) { const a = ARM(h).map(([z, y]) => [z0 + z, y]); sofa(x0, x1, a, sofaMat); }
-arm(-1.62, -1.36, 2.56, -0.36);      // left arm of the left sofa
+const sofaMatP = NOAI ? sofaMat : projMat(bgTex, LEATHER, { fbTex: leather, rep: new THREE.Vector2(2, 2), shade: 1, views: 0 });   // photo + leather only
+function arm(x0, x1, z0, h, m = sofaMat) { const a = ARM(h).map(([z, y]) => [z0 + z, y]); sofa(x0, x1, a, m); }
+sofa(-1.62, -1.30, L, sofaMatP); arm(-1.62, -1.36, 2.56, -0.36, sofaMatP);      // left arm of the left sofa (the repainted views put wall here)
 arm(0.06, 0.40, 2.56, -0.38);        // right arm of the left sofa
 arm(0.40, 0.78, 2.68, -0.36);        // left arm of the right sofa
 arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
@@ -176,12 +235,13 @@ arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
   }
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: fgTex, alphaTest: 0.5, side: THREE.DoubleSide }));
+  m.userData.people = true;
   scene.add(m);
 }
 
 // ---------- things outside the photo, modeled by hand ----------
-// balcony glass doors with daylight and sheer curtains on the left wall
-{
+// balcony glass doors with daylight and sheer curtains on the left wall (only for the guide render; the repainted views paint them)
+if (NOAI) {
   const z0 = -0.2, w = 2.6, h = 2.05, y = FLOOR + h / 2 + 0.05;
   plane(w, h, new THREE.MeshBasicMaterial({ color: 0xfdfcf6 }), new THREE.Vector3(LEFT_X + 0.015, y, z0), Math.PI / 2);
   const fr = new THREE.MeshLambertMaterial({ color: 0xc9c4b8 });
@@ -193,7 +253,7 @@ arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
   const glow = new THREE.PointLight(0xfff3dd, 6, 6, 1.5); glow.position.set(LEFT_X + 0.6, y + 0.3, z0); scene.add(glow);
 }
 // 1996 September calendar on the left wall, between the sofa and the balcony
-{
+if (NOAI) {
   const cal = canvasTex(360, 520, (g, w, h) => {
     g.fillStyle = '#faf7ee'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#7a1f1f'; g.fillRect(0, 0, w, 210);
@@ -210,17 +270,17 @@ arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
 }
 // round fluorescent ceiling light
 {
-  const l = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const l = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 40), NOAI ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : projMat(bgTex, 0xffffff));
   l.position.set(CX, CEIL - 0.04, -0.6); scene.add(l);
   const pl = new THREE.PointLight(0xffffff, 4, 8, 1.2); pl.position.set(CX, CEIL - 0.3, -0.6); scene.add(pl);
 }
 // low wooden cabinet + CRT television on the front wall, playing the sofa clip from 1996
 {
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.55 });
+  const wood = NOAI ? new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.55 }) : projMat(bgTex, 0x6a4026, { shade: .6 });
   const cz = FRONT_Z - 0.25;
   box(1.9, 0.48, 0.48, wood, 0.2, FLOOR + 0.24, cz);
-  for (const dx of [-0.47, 0.47]) box(0.86, 0.38, 0.01, new THREE.MeshStandardMaterial({ color: 0x744a28, roughness: .5 }), 0.2 + dx, FLOOR + 0.24, cz - 0.245);
-  const shell = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.4 });
+  if (NOAI) for (const dx of [-0.47, 0.47]) box(0.86, 0.38, 0.01, new THREE.MeshStandardMaterial({ color: 0x744a28, roughness: .5 }), 0.2 + dx, FLOOR + 0.24, cz - 0.245);
+  const shell = NOAI ? new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.4 }) : projMat(bgTex, 0x2a2a2c, { shade: .6 });
   box(0.74, 0.58, 0.55, shell, 0.2, FLOOR + 0.48 + 0.29, cz + 0.02);
   const vid = document.createElement('video'); Object.assign(vid, { src: 'clip/c6.mp4', muted: true, loop: true, playsInline: true, autoplay: true });
   vid.setAttribute('playsinline', ''); vid.play().catch(() => {});
@@ -231,6 +291,46 @@ arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
   const ant = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: .8, roughness: .3 });
   for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.5), ant); r.position.set(0.2 + s * 0.12, FLOOR + 1.27, cz + 0.05); r.rotation.z = s * -0.5; scene.add(r); }
 }
+
+// ---------- bake what each projector can see (distance maps), so a view never paints through a sofa or a person ----------
+if (!NOAI) {
+  const dm = depMat(false), dmA = depMat(true); dmA.uniforms.map.value = fgTex;
+  const saved = [];
+  scene.traverse(o => { if (o.isMesh) { saved.push([o, o.material]); o.material = o.userData.people ? dmA : dm; } });
+  const bg = scene.background; scene.background = new THREE.Color(0xffffff);
+  for (let i = 0; i < NV; i++) {
+    dm.uniforms.cp.value.copy(PCAM[i].position); dmA.uniforms.cp.value.copy(PCAM[i].position);
+    renderer.setRenderTarget(PDEP[i]); renderer.render(scene, PCAM[i]);
+  }
+  renderer.setRenderTarget(null); scene.background = bg; saved.forEach(([o, m]) => o.material = m);
+  SH.vOn.value = 1;
+}
+
+// ---------- one film look over everything: softness, warm print tint, vignette, moving grain ----------
+const post = (() => {
+  const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { tex: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) }, time: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `uniform sampler2D tex; uniform vec2 res; uniform float time; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec2 px = 1. / res;
+        vec3 c = texture2D(tex, vUv).rgb * .6 + (texture2D(tex, vUv + vec2(px.x, 0.)).rgb + texture2D(tex, vUv - vec2(px.x, 0.)).rgb
+               + texture2D(tex, vUv + vec2(0., px.y)).rgb + texture2D(tex, vUv - vec2(0., px.y)).rgb) * .1;
+        c = c * vec3(1.03, 1.0, .95) + vec3(.010, .008, .014);
+        vec2 d = vUv - .5; c *= 1. - .55 * dot(d, d);
+        gl_FragColor = vec4(c, 1.);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += (h(floor(gl_FragCoord.xy / 1.5) + fract(time * 7.3) * 91.7) - .5) * .04;
+      }` }));
+  q.frustumCulled = false;
+  const sc = new THREE.Scene(); sc.add(q); const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  return {
+    size() { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); rt.setSize(v.x, v.y); q.material.uniforms.res.value.copy(v); },
+    render(cam, t) { renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); q.material.uniforms.time.value = t; renderer.render(sc, oc); },
+  };
+})();
 
 // ---------- camera control ----------
 const S = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, keys = {};
@@ -247,7 +347,7 @@ function frameBox() {   // the photo's rectangle on screen when standing in the 
   w = innerWidth * TH / hf; h = innerHeight * TV / vf;
   Object.assign(f.style, { left: (innerWidth - w) / 2 + 'px', top: (innerHeight - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
 }
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; if (mode === 'intro') camera.fov = fovT = fitPhotoFov(); camera.updateProjectionMatrix(); frameBox(); }
+function resize() { renderer.setSize(innerWidth, innerHeight); post.size(); camera.aspect = innerWidth / innerHeight; if (mode === 'intro') camera.fov = fovT = fitPhotoFov(); camera.updateProjectionMatrix(); frameBox(); }
 addEventListener('resize', resize);
 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -268,14 +368,15 @@ function showHint() {
   hint.style.opacity = 1; setTimeout(() => hint.style.opacity = 0, 5000);
 }
 function startWalk() { mode = 'walk'; document.body.classList.add('walk'); showHint(); }
+const introT = [];
 function intro() {
   mode = 'intro'; Object.assign(S, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); camera.fov = fitPhotoFov(); camera.updateProjectionMatrix(); frameBox();
   const fr = document.getElementById('frame'), ti = document.getElementById('title');
   fr.style.opacity = 1; ti.style.opacity = 1;
-  setTimeout(() => { fr.style.opacity = 0; }, 2600);
-  setTimeout(() => { ti.style.opacity = 0;
+  introT.push(setTimeout(() => { fr.style.opacity = 0; }, 2600));
+  introT.push(setTimeout(() => { ti.style.opacity = 0;
     animateTo([{ z: -0.9, x: 0.15, t: 3.2 }, { x: -0.8, z: -1.2, yaw: -0.5, t: 3 }, { x: 1.1, z: -1.4, yaw: 0.55, pitch: -0.08, t: 4 }, { x: 0.2, z: 0.3, yaw: 0, pitch: 0, t: 3 }], walkFov(), startWalk);
-  }, 3400);
+  }, 3400));
 }
 function tour() {
   mode = 'intro';
@@ -317,11 +418,29 @@ function frame(now) {
     S.x += (Math.sin(S.yaw) * f + Math.cos(S.yaw) * s) * sp; S.z += (-Math.cos(S.yaw) * f + Math.sin(S.yaw) * s) * sp; clampPos();
   }
   camera.position.set(S.x, S.y, S.z); camera.rotation.set(-S.pitch, -S.yaw, 0);
-  renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (NOAI) renderer.render(scene, camera); else post.render(camera, now / 1000);
+  requestAnimationFrame(frame);
 }
 document.getElementById('load').style.opacity = 0;
 resize(); intro(); requestAnimationFrame(frame);
-window.__room = { S, camera, scene, setMode: m => { mode = m; tAnim = null; } };
+// guide renders for AI restyling (dev only: room.html?noai, then __room.shot(i) with recv.py listening)
+async function shot(i) {
+  const v = VIEWS[i], c = viewCam(v), pr = renderer.getPixelRatio();
+  renderer.setPixelRatio(1); renderer.setSize(GW, GH, false); renderer.render(scene, c);
+  const data = renderer.domElement.toDataURL('image/png');
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
+  await fetch('http://127.0.0.1:8778/', { method: 'POST', body: JSON.stringify({ name: `guide_${v.n}.png`, data }) });
+  return v.n;
+}
+async function snap(i, name) {   // final look (with the film pass) from projector i
+  const pr = renderer.getPixelRatio();
+  renderer.setPixelRatio(1); renderer.setSize(GW, GH, false); post.size(); post.render(PCAM[i], 0);
+  const data = renderer.domElement.toDataURL('image/jpeg', 0.9);
+  renderer.setPixelRatio(pr); resize();
+  await fetch('http://127.0.0.1:8778/', { method: 'POST', body: JSON.stringify({ name, data }) });
+  return name;
+}
+window.__room = { S, camera, scene, VIEWS, shot, snap, setMode: m => { mode = m; tAnim = null; introT.forEach(clearTimeout); document.getElementById('frame').style.opacity = 0; document.getElementById('title').style.opacity = 0; } };
 </script>
 </body>
 </html>
