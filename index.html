@@ -38,9 +38,11 @@ html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden
   mask-image:radial-gradient(circle at 50% 45%, #000 var(--r), transparent calc(var(--r) + 14%));
   --r:-15%; transition:--r 3.2s ease-in-out; }
 .colored .color { --r:130%; }
-.face img.ov { inset:auto; object-fit:fill; opacity:0; transform:scale(2.2) rotate(-8deg);
-  transition:opacity .5s ease, transform .9s cubic-bezier(.2,1.6,.4,1); }
+/* the pasted-on face flies in from off the top right, lands with a little bounce, then melts away when the real photo appears */
+.face img.ov { inset:auto; object-fit:fill; opacity:0; transform:translate(420%, -260%) rotate(40deg) scale(1.8);
+  box-shadow:0 6px 18px rgba(0,0,0,.55); transition:opacity .4s ease, transform 1.3s cubic-bezier(.25,1.35,.45,1); }
 .ovOn .face img.ov { opacity:1; transform:none; }
+.ovOn.colored .face img.ov { opacity:0; transition:opacity 1.6s ease .3s; }
 video.clip { opacity:0; transition:opacity 1.2s ease; }
 .moving video.clip { opacity:1; }
 .year { position:absolute; left:max(4vw, 18px); top:max(3.5vh, 16px); font-size:clamp(34px, 7vw, 86px);
@@ -204,8 +206,10 @@ const S = [
  {t:'photo', img:'s57', ar:1163/789, year:'2004', sub:'미국',
   lines:[[0,'2004년, 누나가 미국으로 발령이 나고'],[0,'부모님을 미국으로 초빙하여 모십니다.'],[1,'승혜는 미국에서 공부하고 있습니다.']]},
  {t:'photo', img:'s58', ar:1193/809, year:'2004', sub:'그랜드캐니언', lines:[[0,'그랜드캐니언입니다.'],[1,'멋지네요!!','big']]},
- {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', color:'s60s', colorAt:2, clip:'c7', clipAt:3,
-  lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a'],[3,'이제야 진짜, 다 모였습니다.','big']]},
+ {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진',
+  ov:{img:'s60x', x:47.25, y:16.89, w:8.21, h:15.49}, ovAt:2,     // 2008: 승혜's face cut out and pasted on, as in the PPT
+  color:'s60s', colorAt:3, clip:'c7', clipAt:4,                     // 2026: Gemini puts her in the photo, then everyone smiles
+  lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a'],[3,'이제야 진짜, 다 모였습니다.','big'],[4,'하나, 둘, 셋 — 찰칵!','s']]},
  {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60s'},
 
  {t:'text', music:2, lines:[[0,'그리고,','big'],[1,'18년이 흘렀습니다.','big']]},
@@ -341,6 +345,7 @@ function dur(d, st) {
   if (d.colorAt === st) ms = Math.max(ms, 4600);
   if (d.clipAt === st) ms = Math.max(ms, 7000);
   if (d.flipAt === st) ms = Math.max(ms, 4200);
+  if (d.ovAt === st) ms = Math.max(ms, 4200);
   return ms;
 }
 function schedule() {
@@ -419,7 +424,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- debug: jump to any slide (?debug, #장번호, or the D key) ----------
-const VERSION = '2026-12-13 v7';
+const VERSION = '2026-12-13 v8';
 let debug = false;
 const dSel = document.getElementById('dSel');
 function label(d, i) {
