@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>함께 걸어온 시간 · 1958–2026</title>
+<meta name="description" content="2008년 금혼식 슬라이드, 그리고 그 후 18년">
+<meta property="og:title" content="함께 걸어온 시간 · 1958–2026">
+<meta property="og:description" content="2008년 금혼식 슬라이드, 그리고 그 후 18년">
+<meta property="og:image" content="img/s11c.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+@property --r { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+:root { --ink:#f5ecdd; --dim:rgba(245,236,221,.62); --gold:#d9b779; --bg:#0d0b09; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+  font-family:'Nanum Myeongjo', serif; -webkit-tap-highlight-color:transparent; user-select:none; }
+#stage { position:fixed; inset:0; }
+.slide { position:absolute; inset:0; opacity:0; transition:opacity 1.1s ease; pointer-events:none; overflow:hidden; }
+.slide.on { opacity:1; }
+/* blurred backdrop so photos of any shape fill the screen */
+.bgblur { position:absolute; inset:-40px; background-size:cover; background-position:center;
+  filter:blur(36px) brightness(.38) saturate(1.1); transform:scale(1.1); }
+.frame { position:absolute; left:50%; top:39%; transform:translate(-50%,-50%);
+  width:min(90vw, calc(var(--ar) * 60vh)); aspect-ratio:var(--ar); perspective:1600px; }
+.slide.on .kb { animation:kb 16s ease-out forwards; }
+@keyframes kb { from { transform:scale(1); } to { transform:scale(1.05); } }
+.card { position:absolute; inset:0; transform-style:preserve-3d; transition:transform 1.3s cubic-bezier(.6,.05,.25,1); }
+.face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  box-shadow:0 18px 60px rgba(0,0,0,.6); border-radius:3px; overflow:hidden; background:#111; }
+.face img, .face video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.back { transform:rotateY(180deg); background:#efe6d2; }
+.back img { object-fit:contain; }
+.flipped .card { transform:rotateY(180deg); }
+.color { -webkit-mask-image:radial-gradient(circle at 50% 45%, #000 var(--r), transparent calc(var(--r) + 14%));
+  mask-image:radial-gradient(circle at 50% 45%, #000 var(--r), transparent calc(var(--r) + 14%));
+  --r:-15%; transition:--r 3.2s ease-in-out; }
+.colored .color { --r:130%; }
+video.clip { opacity:0; transition:opacity 1.2s ease; }
+.moving video.clip { opacity:1; }
+.year { position:absolute; left:max(4vw, 18px); top:max(3.5vh, 16px); font-size:clamp(34px, 7vw, 86px);
+  font-weight:800; color:var(--gold); letter-spacing:.02em; opacity:.92; text-shadow:0 2px 20px rgba(0,0,0,.6); }
+.year small { display:block; font-family:'Gowun Dodum'; font-size:clamp(12px,1.6vw,18px); font-weight:400; color:var(--dim); letter-spacing:.08em; }
+.cap { position:absolute; left:0; right:0; bottom:0; padding:5vh 6vw max(4.5vh, 60px);
+  background:linear-gradient(transparent, rgba(8,6,4,.7) 35%); text-align:center; }
+.l { font-size:clamp(17px, 2.6vw, 34px); line-height:1.55; margin:.15em 0; opacity:0; transform:translateY(12px);
+  transition:opacity .9s ease, transform .9s ease; text-shadow:0 2px 12px rgba(0,0,0,.7); word-break:keep-all; }
+.l.show { opacity:1; transform:none; }
+.l.q { color:#ffd98a; font-weight:800; }
+.l.a { color:#ffd98a; }
+.l.s { font-family:'Gowun Dodum'; font-size:clamp(13px,1.7vw,20px); color:var(--dim); }
+.l.big { font-size:clamp(22px, 4vw, 52px); font-weight:800; }
+/* text-only slides */
+.center { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:0 8vw; text-align:center; }
+.center .l { font-size:clamp(20px, 3.2vw, 42px); }
+.chap .no { font-family:'Gowun Dodum'; color:var(--gold); letter-spacing:.3em; font-size:clamp(13px,1.8vw,20px); }
+.chap .tt { font-size:clamp(34px, 7vw, 96px); font-weight:800; margin:.25em 0; }
+.chap .yy { font-family:'Gowun Dodum'; color:var(--dim); letter-spacing:.2em; font-size:clamp(14px,2vw,24px); }
+/* cover */
+#cover .center { gap:1.2vh; }
+#cover .names { font-family:'Gowun Dodum'; letter-spacing:.35em; color:var(--gold); font-size:clamp(14px,2vw,22px); }
+#cover h1 { font-size:clamp(40px, 9vw, 120px); font-weight:800; line-height:1.15; }
+#cover .span { font-family:'Gowun Dodum'; letter-spacing:.3em; color:var(--dim); font-size:clamp(14px,2vw,22px); }
+#start { margin-top:5vh; pointer-events:auto; cursor:pointer; font:inherit; font-size:clamp(17px,2.2vw,24px); color:#1a140c;
+  background:var(--gold); border:0; border-radius:999px; padding:.8em 2.2em; box-shadow:0 8px 30px rgba(217,183,121,.35); }
+#cover .hint { font-family:'Gowun Dodum'; color:var(--dim); font-size:clamp(12px,1.5vw,16px); margin-top:1.2vh; }
+/* gallery */
+.pile { position:absolute; inset:0; }
+.pol { position:absolute; left:50%; top:45%; background:#faf6ee; padding:1.1vmin 1.1vmin 4.2vmin; box-shadow:0 14px 40px rgba(0,0,0,.55);
+  opacity:0; transition:opacity .8s ease, transform 1.2s cubic-bezier(.2,.8,.2,1); }
+.pol img { display:block; height:min(52vh, 62vw); width:auto; max-width:78vw; object-fit:cover; }
+.pol.in { opacity:1; }
+.mosaic { position:absolute; inset:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(max(14vw,110px), 1fr));
+  grid-auto-rows:max(10vw, 80px); gap:4px; padding:4px; opacity:0; transition:opacity 2s ease; }
+.mosaic img { width:100%; height:100%; object-fit:cover; filter:brightness(.55); }
+.mosaicOn .mosaic { opacity:1; } .mosaicOn .pile { opacity:0; transition:opacity 1.5s; }
+/* then & now */
+.duo { position:absolute; inset:0; display:flex; gap:2vw; justify-content:center; align-items:center; padding:6vh 4vw 26vh; }
+.duo figure { flex:1; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vh;
+  opacity:0; transform:translateY(20px); transition:opacity 1.2s, transform 1.2s; }
+.duo figure.show { opacity:1; transform:none; }
+.duo img { max-width:100%; max-height:100%; min-height:0; object-fit:contain; box-shadow:0 14px 40px rgba(0,0,0,.6); }
+.duo figcaption { color:var(--gold); font-weight:800; font-size:clamp(20px,3vw,40px); }
+@media (orientation:portrait) { .duo { flex-direction:column; padding:4vh 6vw 24vh; } .duo figure { height:auto; flex:1; min-height:0; } .duo img { max-height:28vh; } }
+/* chrome */
+#bar { position:fixed; left:0; top:0; height:3px; background:var(--gold); width:0; transition:width .6s; z-index:5; opacity:.8; }
+#ctl { position:fixed; right:max(2vw,10px); bottom:max(1.6vh,10px); display:flex; gap:8px; z-index:6; opacity:.25; transition:opacity .3s; }
+#ctl:hover, body.touch #ctl { opacity:.75; }
+#ctl button { pointer-events:auto; width:40px; height:40px; border-radius:50%; border:1px solid rgba(245,236,221,.35);
+  background:rgba(0,0,0,.35); color:var(--ink); font-size:15px; cursor:pointer; }
+#ctl, #bar { display:none; } body.started #ctl, body.started #bar { display:flex; } body.started #bar, body.started #tapL, body.started #tapR { display:block; }
+#tapL, #tapR { display:none; position:fixed; top:0; bottom:70px; z-index:4; } #tapL { left:0; width:30%; } #tapR { right:0; width:70%; }
+.foot { position:absolute; bottom:max(3vh,18px); left:0; right:0; text-align:center; font-family:'Gowun Dodum'; color:var(--dim); font-size:clamp(11px,1.3vw,14px); line-height:1.9; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar"></div>
+<div id="tapL"></div><div id="tapR"></div>
+<div id="ctl">
+  <button id="bPrev" title="이전 (←)">◀</button>
+  <button id="bPlay" title="자동 재생 (스페이스)">❚❚</button>
+  <button id="bNext" title="다음 (→)">▶</button>
+  <button id="bMute" title="소리">♪</button>
+  <button id="bFull" title="전체 화면">⛶</button>
+</div>
+<audio id="m1" src="audio/part1.mp3" preload="auto" loop></audio>
+<audio id="m2" src="audio/part2.mp3" preload="auto" loop></audio>
+<script>
+// ---------- the story ----------
+// photo slide: img, ar (width/height), year, sub, lines [[step, text, class]],
+//   color (colorized image, revealed at colorAt), clip (video, at clipAt), back (photo back, flipped at flipAt)
+const GALLERY = ['v01','v02','v03','v04','v05','v06','v07','v08','v09','v10','v11','v12','v13','v14','v15','v16','v17','v18','v19','v20',
+  'v21','v22','v23','v24','v25','v26','v27','v28','v29','v32','v33','v34','v35','v36','v37','v38','v39','v40','v41','v42','v43','v44',
+  'v45','v46','v47','v48','v49','v50'];
+const S = [
+ {t:'cover'},
+ {t:'text', lines:[[0,'2008년 12월, 금혼식.'],[1,'막내아들 호진이 만든 작은 슬라이드가 있었습니다.'],[2,'그로부터 18년.'],[3,'그 이야기를 다시 꺼내어,'],[3,'이어서 씁니다.','big']]},
+ {t:'chap', no:'제 1 장', tt:'흑백의 시간', yy:'1961 — 1973'},
+ {t:'photo', img:'s03', ar:1174/940, color:'s03c', clip:'c1', colorAt:1, clipAt:2, year:'1961', sub:'할머니 환갑',
+  lines:[[0,'할아버지 할머니, 안녕하세요.'],[1,'당신의 막내아들이 금혼식을 맞았습니다.'],[2,'감사합니다!','big']]},
+ {t:'photo', img:'s03c', ar:1174/940, back:'s05b', flipAt:1, year:'1961', sub:'사진 뒷장',
+  lines:[[0,'할아버지 할머니 사진 뒷장에 써 있는 코멘트!','q'],[2,'누가 그랬을까!!!','q'],[3,'아직 미스터리입니다!!!','a']]},
+ {t:'photo', img:'s09', ar:768/1265, color:'s09c', clip:'c2', colorAt:1, clipAt:2, year:'1960s', sub:'어머니',
+  lines:[[0,'참 아름다운 여인이 사진 속에 있습니다.'],[1,'어머니, 사랑합니다!!','big'],[2,'우리 어머니입니다.'],[2,'이 세상에서 가장 아름다운 여인입니다.']]},
+ {t:'photo', img:'s11', ar:1265/768, color:'s11c', clip:'c3', colorAt:1, clipAt:2, year:'1967', sub:'가족사진',
+  lines:[[0,'40여 년 전의 가족사진입니다.'],[1,'항상 그 자리에서 묵묵히 대들보이신 그분이 계십니다.'],[2,'세상에서 가장 멋진 아버지입니다.'],[2,'아버지, 사랑합니다!!!','big']]},
+ {t:'photo', img:'s11c', ar:1265/768, back:'s13b', flipAt:1, year:'1967', sub:'사진 뒷장',
+  lines:[[0,'누나는 어디 갔을까요!!','q'],[0,'뒷장에 정답이 있습니다.','s'],[1,'41년 전, 누나 이름은 경아입니다.','a']]},
+ {t:'photo', img:'s17', ar:864/624, year:'1973', sub:'복천동 시절',
+  lines:[[0,'1973년, 우리 식구가 복천동에 살 때입니다.'],[1,'나는 8살 1학년, 누나는 11살 3학년,'],[1,'형은 13살 브니엘중 1학년.']]},
+ {t:'photo', img:'s17', ar:864/624, year:'1973', sub:'복천동 시절',
+  lines:[[0,'그 당시 아버지는 밤늦게까지 열심히 일하시고'],[0,'어머니는 완전 알뜰하셔 용돈 거의 안 주며'],[1,'허리 졸라매며 뒤도 안 돌아보시고 열심히 사실 때,'],[2,'오랜만에 식구들 모두 함께 소풍 갔습니다.','big']]},
+ {t:'photo', img:'s17', ar:864/624, back:'s18b', flipAt:1, year:'1973', sub:'퀴즈',
+  lines:[[0,'형은 빡빡입니다! 여기 어디일까요??','q'],[1,'정답은 뒷장에!','a']]},
+ {t:'photo', img:'s20', ar:1266/768, color:'s20c', colorAt:1, year:'1973', sub:'경남여고',
+  lines:[[0,'같은 해, 아버지 경남여고 선생님으로 근무하실 때'],[1,'아끼는 제자들과의 한때.'],[2,'역시 아버지는 멋집니다.','big']]},
+ {t:'photo', img:'s20c', ar:1266/768, back:'s21b', flipAt:2, year:'1973', sub:'퀴즈',
+  lines:[[0,'사진상으로는 분위기가 매우 좋아 보이는데'],[0,'시대가 시대이니만큼 실제로는 좀 딱딱했나 봅니다.'],[1,'딱딱해 보이지 않는다고요? 그럼 뒷장을 보시죠!','q'],[2,'제자분의 소견입니다.','a'],[3,'청자 누나, 지금도 기억납니다!','s']]},
+
+ {t:'chap', no:'제 2 장', tt:'새 식구', yy:'1990 — 1996'},
+ {t:'photo', img:'s23', ar:1953/1602, year:'1990', sub:'봄 · 누나 결혼식',
+  lines:[[0,'세월은 흘러 1990년 봄.'],[1,'바로 전 사진에서 국민학교 3학년이었던 누나가'],[1,'장성하여 사랑하는 사람과 결혼을 하였습니다.'],[2,'자형은 신인석 씨, 항상 누나를 사랑합니다!'],[3,'참으로 아름다운 선남선녀입니다.','big']]},
+ {t:'photo', img:'s25', ar:2006/1592, year:'1990', sub:'겨울 · 형 결혼식',
+  lines:[[0,'같은 해 겨울, 까까머리 중학생이었던 형도'],[0,'사랑하는 사람과 결혼을 하였습니다.'],[1,'형수님은 민현경 씨, 아름다운 분입니다.'],[2,'참으로 아리따운 신부와 멋진 신랑입니다.','big']]},
+ {t:'photo', img:'s27', ar:862/698, year:'1991', sub:'첫 손자 영진',
+  lines:[[0,'1991년 봄, 형과 형수가 아버지와 어머니께'],[0,'건강하고 영리한 첫 손자 영진이를 보게 하였습니다.'],[1,'아빠와 닮았나요?','q']]},
+ {t:'photo', img:'s28', ar:854/692, year:'1992', sub:'늦가을', lines:[[0,'영진이 두 살 때, 작은아버지와 한 컷.']]},
+ {t:'photo', img:'s29', ar:992/673, year:'1992', sub:'온천동 집', lines:[[0,'아빠 엄마 할머니, 삼촌과 함께 온천동 집에서.']]},
+ {t:'photo', img:'s30', ar:970/658, year:'1993', sub:'온천3동 집', lines:[[0,'영진이 3살이 되던 해, 할아버지 할머니와.']]},
+ {t:'photo', img:'s32', ar:976/682, year:'1991', sub:'첫 손녀 승혜',
+  lines:[[0,'1991년 가을, 자형과 누나도 아버지와 어머니께'],[0,'건강하고 영리한 첫 손녀 승혜를 보게 하였습니다.'],[1,'승혜가 활짝 웃고 있습니다!','big']]},
+ {t:'text', lines:[[0,'1992년 가을,'],[0,'건강하고 영리한 둘째 손자 영도가 태어났습니다.'],[1,'(사진은 모자이크 대신 마음속에 ☺)','s']]},
+ {t:'photo', img:'s36', ar:586/965, year:'1992', sub:'대학 졸업',
+  lines:[[0,'1992년 초, 막내아들 호진도 대학을 졸업하고'],[0,'사회에 첫발을 내딛습니다.'],[1,'아버지 어머니, 정말 고생 많았습니다.'],[2,'아버지 어머니, 정말 감사합니다.','big']]},
+ {t:'photo', img:'s37', ar:659/972, clip:'c5', clipAt:1, year:'1994', sub:'봄',
+  lines:[[0,'94년, 벚꽃 만개한 봄에 아버지와 아들.'],[1,'어디죠?','q']]},
+ {t:'photo', img:'s39', ar:991/672, year:'1995', sub:'첫 책',
+  lines:[[0,'1995년, 「삶의 의미를 되새기며」란 책을 썼습니다.'],[1,'아버지께서 삶의 의미를 되새길 경륜이 되셨을 즈음,'],[2,'가까운 지인들을 모시고 뜻깊은 출판회를 가졌습니다.']]},
+ {t:'photo', img:'s41', ar:976/688, year:'1996', sub:'가을',
+  lines:[[0,'1996년 가을, 막내아들 호진이도 장성하여'],[0,'사랑하는 사람이 생겼습니다.'],[1,'그 사람은 윤정은 씨, 참으로 아름다운 사람입니다.'],[2,'부모님과 형수님, 조카들과의 한 장면입니다.','s']]},
+ {t:'photo', img:'s43', ar:2329/1691, year:'1996', sub:'막내 결혼식',
+  lines:[[0,'호진이도 조금 전 그 사람과 결혼을 하였습니다.'],[1,'항상 얄라구지 말썽을 피우던 막내아들 호진,'],[1,'둘이 서로 항상 사랑합니다.'],[2,'참으로 감동 깊은 결혼식입니다.','big']]},
+
+ {t:'chap', no:'제 3 장', tt:'손주들이 자라고', yy:'1997 — 2008'},
+ {t:'photo', img:'s45', ar:975/682, year:'1997', sub:'영민',
+  lines:[[0,'1997년, 사랑스럽고 착한 영민이가 태어났습니다.'],[1,'어머니가 영민이 목욕시키고 있습니다.']]},
+ {t:'photo', img:'s47', ar:975/682, year:'1998', sub:'돌잔치',
+  lines:[[0,'1년 후, 가족들과 함께 영민이 돌잔치를 하였습니다.'],[1,'추억의 고매리 동성아파트입니다.','s']]},
+ {t:'photo', img:'s49', ar:1304/1057, year:'1998', sub:'두 번째 책',
+  lines:[[0,'그해, 아버지께서는 두 번째 수필집을 집필하셨습니다.'],[1,'友雲 허정 선생님 에세이집 「인간희곡」.'],[2,'가까운 지인들을 모시고 두 번째 뜻깊은 출판기념회를 가졌습니다.']]},
+ {t:'photo', img:'s51', ar:1005/610, year:'2000', sub:'두 분의 여행',
+  lines:[[0,'다정한 모습입니다! 두 분께서 같이 여행을 가셨습니다.'],[1,'어머니 활짝 웃으시는 모습, 100점입니다.'],[2,'여기서 퀴즈!!!! 여기가 어딜까요???','q'],[3,'2008년의 답: “뒷장에 중국계라고 써진 걸 보니 중국인 것 같습니다.”','s'],
+   [4,'18년 만의 정답: 중국 계림(구이린)의 상비산, 코끼리 코 바위!','a']]},
+ {t:'photo', img:'s53', ar:729/1043, year:'2001', sub:'보영',
+  lines:[[0,'2001년, 영민이 얼짱 동생 보영이가 태어났습니다.']]},
+ {t:'photo', img:'s53x', ar:682/975, year:'2001', sub:'보영', lines:[[0,'아직도 들어가는 취미가 있습니다.']]},
+ {t:'photo', img:'s55', ar:976/656, year:'2003', sub:'부산 여름휴가',
+  lines:[[0,'2003년 여름휴가 때 부산에서'],[0,'형이나 누나 가족이 즐거운 한때를 보냅니다.'],[1,'얘들이 많이 컸습니다.','big']]},
+ {t:'photo', img:'s57', ar:1163/789, year:'2004', sub:'미국',
+  lines:[[0,'2004년, 누나가 미국으로 발령이 나고'],[0,'부모님을 미국으로 초빙하여 모십니다.'],[1,'승혜는 미국에서 공부하고 있습니다.']]},
+ {t:'photo', img:'s58', ar:1193/809, year:'2004', sub:'그랜드캐니언', lines:[[0,'그랜드캐니언입니다.'],[1,'멋지네요!!','big']]},
+ {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진',
+  lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a']]},
+ {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60'},
+
+ {t:'text', music:2, lines:[[0,'그리고,','big'],[1,'18년이 흘렀습니다.','big']]},
+ {t:'gallery', lines:[[0,'2008 — 2026','s'],[1,'두 분은 할아버지 할머니가 되고, 아이들은 어른이 되고,'],[1,'식탁은 해마다 조금씩 더 길어졌습니다.']]},
+ {t:'duo', a:'s11c', b:'v52', la:'1967', lb:'지금', lines:[[0,'그때도,','big'],[1,'지금도.','big']]},
+ {t:'text', lines:[[0,'아버지, 어머니.','big'],[1,'1958년 겨울부터 함께 걸어오신 68년,'],[2,'그 길 위에 우리 모두가 있습니다.'],[3,'사랑합니다.','big'],[4,'오래오래 건강하세요.']], bg:'v52'},
+ {t:'end'},
+];
+
+// ---------- engine ----------
+const stage = document.getElementById('stage');
+let cur = -1, step = 0, auto = true, timer = null, started = false, muted = false;
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const src = id => `img/${id}.jpg`;
+const lz = (id, cls) => { const i = el('img', cls); i.dataset.src = src(id); i.alt = ''; return i; };
+const lineEls = (lines) => lines.map(([s, txt, c]) => { const p = el('p', 'l' + (c ? ' ' + c : ''), txt); p.dataset.s = s; return p; });
+
+function stepsOf(d) {
+  let n = 0;
+  (d.lines || []).forEach(l => n = Math.max(n, l[0]));
+  ['colorAt', 'clipAt', 'flipAt'].forEach(k => { if (d[k] != null) n = Math.max(n, d[k]); });
+  if (d.t === 'gallery') n = Math.max(n, 2);
+  return n + 1;
+}
+
+function build(d, i) {
+  const s = el('section', 'slide'); s.id = i === 0 ? 'cover' : 's' + i;
+  if (d.t === 'cover') {
+    const c = el('div', 'center');
+    c.append(el('div', 'names', '友雲 허정 · 송필순'), el('h1', '', '함께 걸어온 시간'), el('div', 'span', '1958 — 2008 — 2026'));
+    const b = el('button', '', '▶ 시작하기'); b.id = 'start'; b.onclick = e => { e.stopPropagation(); begin(); };
+    c.append(b, el('div', 'hint', '소리를 켜고 보세요 · 화면을 누르면 다음으로 넘어갑니다'));
+    s.append(el('div', 'bgblur'), c); s.firstChild.style.backgroundImage = `url(${src('s11c')})`;
+  } else if (d.t === 'text') {
+    if (d.bg) { const b = el('div', 'bgblur'); b.dataset.bg = d.bg; s.append(b); }
+    const c = el('div', 'center'); c.append(...lineEls(d.lines)); s.append(c);
+  } else if (d.t === 'chap') {
+    const c = el('div', 'center chap');
+    c.append(el('div', 'no', d.no), el('div', 'tt', d.tt), el('div', 'yy', d.yy)); s.append(c);
+  } else if (d.t === 'photo') {
+    const bg = el('div', 'bgblur'); bg.dataset.bg = d.color || d.img;
+    const f = el('div', 'frame'); f.style.setProperty('--ar', d.ar);
+    const kbw = el('div', 'kb'); kbw.style.position = 'absolute'; kbw.style.inset = '0'; kbw.style.transformStyle = 'preserve-3d';
+    const kb = el('div', 'card'); kbw.append(kb);
+    const front = el('div', 'face');
+    front.append(lz(d.img));
+    if (d.color) front.append(lz(d.color, 'color'));
+    if (d.clip) { const v = el('video', 'clip'); Object.assign(v, {src: `clip/${d.clip}.mp4`, muted: true, loop: true, playsInline: true, preload: 'none'}); v.setAttribute('playsinline', ''); front.append(v); }
+    kb.append(front);
+    if (d.back) { const b = el('div', 'face back'); b.append(lz(d.back)); kb.append(b); }
+    f.append(kbw);
+    const y = el('div', 'year', `${d.year}<small>${d.sub || ''}</small>`);
+    const cap = el('div', 'cap'); cap.append(...lineEls(d.lines));
+    s.append(bg, f, y, cap);
+  } else if (d.t === 'gallery') {
+    const pile = el('div', 'pile'), mos = el('div', 'mosaic');
+    GALLERY.forEach(id => mos.append(lz(id)));
+    const cap = el('div', 'cap'); cap.append(...lineEls(d.lines));
+    s.append(mos, pile, cap);
+  } else if (d.t === 'duo') {
+    const w = el('div', 'duo');
+    [[d.a, d.la], [d.b, d.lb]].forEach(([id, t]) => { const fg = el('figure'); fg.append(lz(id), el('figcaption', '', t)); w.append(fg); });
+    const cap = el('div', 'cap'); cap.append(...lineEls(d.lines)); s.append(w, cap);
+  } else if (d.t === 'end') {
+    const c = el('div', 'center chap');
+    c.append(el('div', 'no', '가족 일동'), el('div', 'tt', '감사합니다'),
+      el('div', 'foot', '2008 원작 · 막내아들 호진 &nbsp;|&nbsp; 2026 다시, 그리고 이어서<br>흑백 컬러 복원 · 배경음악: Google Gemini &nbsp;·&nbsp; 움직이는 사진: Wan 2.2<br><span style="cursor:pointer;pointer-events:auto" onclick="go(0)">↺ 처음부터 다시 보기</span>'));
+    s.append(c);
+  }
+  return s;
+}
+const els = S.map(build); els.forEach(e => stage.append(e));
+
+function apply() {
+  const d = S[cur], s = els[cur];
+  s.querySelectorAll('.l').forEach(p => p.classList.toggle('show', +p.dataset.s <= step));
+  if (d.colorAt != null) s.classList.toggle('colored', step >= d.colorAt);
+  if (d.flipAt != null) s.classList.toggle('flipped', step >= d.flipAt);
+  if (d.clip) {
+    const v = s.querySelector('video'), on = step >= d.clipAt;
+    s.classList.toggle('moving', on);
+    if (on) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
+  }
+  if (d.t === 'gallery') gallery(s, step);
+  if (d.t === 'duo') s.querySelectorAll('figure').forEach((f, k) => f.classList.toggle('show', k <= step));
+  document.getElementById('bar').style.width = (100 * (cur + (step + 1) / stepsOf(d)) / S.length) + '%';
+  schedule();
+}
+
+// polaroids pile up, then the wall of all photos
+let gTimer = null;
+function gallery(s, st) {
+  const pile = s.querySelector('.pile');
+  clearInterval(gTimer);
+  if (st >= 2) { s.classList.add('mosaicOn'); return; }
+  s.classList.remove('mosaicOn');
+  if (st === 0 && pile.childElementCount === 0) {
+    let k = 0;
+    const add = () => {
+      if (k >= GALLERY.length || cur !== els.indexOf(s)) return clearInterval(gTimer);
+      const p = el('div', 'pol'); const im = Object.assign(el('img'), {src: src(GALLERY[k]), alt: ''}); p.append(im);
+      const rot = +(Math.random() * 14 - 7).toFixed(1), dx = +(Math.random() * 30 - 15).toFixed(1), dy = +(Math.random() * 10 - 5).toFixed(1);
+      p.style.transform = `translate(-50%,-40%) translate(${dx}vw,${dy + 30}vh) rotate(${rot * 2}deg)`;
+      pile.append(p); requestAnimationFrame(() => requestAnimationFrame(() => { p.classList.add('in'); p.style.transform = `translate(-50%,-50%) translate(${dx}vw,${dy}vh) rotate(${rot}deg)`; }));
+      if (pile.childElementCount > 6) pile.firstElementChild.remove();
+      k++;
+    };
+    add(); gTimer = setInterval(add, 1700);
+  }
+}
+
+function dur(d, st) {
+  if (d.t === 'cover') return null;
+  if (d.t === 'gallery') return st === 0 ? 1700 * 8 : st === 1 ? 1700 * (GALLERY.length - 8) : 9000;
+  if (d.t === 'end') return null;
+  if (d.t === 'chap') return 4200;
+  const txt = (d.lines || []).filter(l => l[0] === st).map(l => l[1]).join('');
+  let ms = 2600 + txt.length * 110;
+  if (d.colorAt === st) ms = Math.max(ms, 4600);
+  if (d.clipAt === st) ms = Math.max(ms, 7000);
+  if (d.flipAt === st) ms = Math.max(ms, 4200);
+  return ms;
+}
+function schedule() {
+  clearTimeout(timer);
+  if (!auto || !started) return;
+  const ms = dur(S[cur], step);
+  if (ms) timer = setTimeout(next, ms);
+}
+
+function go(i, st = 0) {
+  if (i < 0 || i >= S.length) return;
+  if (cur >= 0 && cur !== i) {
+    const old = els[cur]; old.classList.remove('on');
+    const v = old.querySelector('video'); if (v) setTimeout(() => v.pause(), 1200);
+    if (S[cur].t === 'gallery') { clearInterval(gTimer); setTimeout(() => { old.querySelector('.pile').innerHTML = ''; old.classList.remove('mosaicOn'); }, 1200); }
+    old.querySelectorAll('.kb').forEach(k => { k.style.animation = 'none'; void k.offsetWidth; k.style.animation = ''; });
+  }
+  cur = i; step = st;
+  preload(i); els[cur].classList.add('on');
+  music();
+  preload(i + 1); preload(i + 2);
+  apply();
+}
+function next() { if (step + 1 < stepsOf(S[cur])) { step++; apply(); } else go(cur + 1); }
+function prev() { if (step > 0) { step--; apply(); } else if (cur > 1) go(cur - 1, stepsOf(S[cur - 1]) - 1); }
+function preload(i) { const s = els[i]; if (!s) return;
+  s.querySelectorAll('img[data-src]').forEach(im => { im.src = im.dataset.src; im.removeAttribute('data-src'); });
+  s.querySelectorAll('[data-bg]').forEach(b => { b.style.backgroundImage = `url(${src(b.dataset.bg)})`; b.removeAttribute('data-bg'); }); }
+
+// music: part 1 until "그리고, 18년", then part 2
+const m1 = document.getElementById('m1'), m2 = document.getElementById('m2');
+let want = 1;
+function music() {
+  if (!started) return;
+  const sw = S.findIndex(d => d.music === 2);
+  const w = cur >= sw ? 2 : 1;
+  if (w === want && !(w === 1 ? m1 : m2).paused) return;
+  want = w;
+  fade(w === 1 ? m2 : m1, 0, 2500, true);
+  const a = w === 1 ? m1 : m2;
+  if (a.paused) { a.volume = 0; a.play().catch(() => {}); }
+  fade(a, muted ? 0 : .8, 3000);
+}
+function fade(a, to, ms, stop) {
+  clearInterval(a._f); const from = a.volume, t0 = performance.now();
+  a._f = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k;
+    if (k >= 1) { clearInterval(a._f); if (stop && to === 0) a.pause(); } }, 50);
+}
+
+function begin() {
+  started = true; document.body.classList.add('started');
+  if ('ontouchstart' in window) document.body.classList.add('touch');
+  go(1);
+}
+document.getElementById('tapR').onclick = () => started ? next() : begin();
+document.getElementById('tapL').onclick = () => started ? prev() : begin();
+document.getElementById('bNext').onclick = next;
+document.getElementById('bPrev').onclick = prev;
+const bPlay = document.getElementById('bPlay');
+bPlay.onclick = () => { auto = !auto; bPlay.textContent = auto ? '❚❚' : '▶︎'; schedule(); };
+document.getElementById('bMute').onclick = e => { muted = !muted; e.target.style.opacity = muted ? .35 : 1;
+  [m1, m2].forEach(a => fade(a, muted ? 0 : ((a === m1) === (want === 1) ? .8 : 0), 600)); };
+document.getElementById('bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+addEventListener('keydown', e => {
+  if (!started) { if (e.key === 'Enter' || e.key === ' ') begin(); return; }
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') next();
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
+  else if (e.key === ' ') { e.preventDefault(); bPlay.click(); }
+  else if (e.key === 'f') document.getElementById('bFull').click();
+});
+go(0);
+</script>
+</body>
+</html>
