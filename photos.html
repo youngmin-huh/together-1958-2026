@@ -57,6 +57,8 @@ footer a { color:var(--gold); text-decoration:none; }
 #lb.loading #spin { display:block; }
 @keyframes sp { to { transform:rotate(360deg); } }
 #lb.idle #top, #lb.idle .nav { opacity:0; }
+@media (min-width:900px) { :root { --row:250px; } .grid { gap:8px; } .tile .cap { font-size:14px; padding:24px 10px 8px; } }
+@media (min-width:1300px) { :root { --row:320px; } .grid { gap:10px; padding:0 3vw; } h2 { padding:5vh 3vw 2vh; } }
 @media (max-width:600px) { :root { --row:120px; } .nav { width:40px; height:70px; font-size:26px; } #top button, #top a { padding:6px 9px; font-size:12px; } }
 </style>
 </head>
