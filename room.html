@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>1996년 9월 29일, 온천동 거실</title>
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; overscroll-behavior:none; }
+  body { font-family:'Noto Serif KR','Nanum Myeongjo',serif; color:#f3ead8; -webkit-user-select:none; user-select:none; touch-action:none; }
+  canvas { display:block; }
+  #frame { position:fixed; pointer-events:none; box-shadow:0 0 0 100vmax #000; transition:opacity 1.6s ease; }
+  #title { position:fixed; left:0; right:0; bottom:9vh; text-align:center; pointer-events:none; transition:opacity 1.4s ease; text-shadow:0 2px 12px #000; }
+  #title b { display:block; font-size:clamp(22px,4.4vw,40px); font-weight:600; letter-spacing:.04em; }
+  #title span { display:block; margin-top:.5em; font-size:clamp(13px,2.2vw,18px); opacity:.85; }
+  #stamp { position:fixed; right:4vw; bottom:4vh; font:600 clamp(16px,2.6vw,26px)/1 'Courier New',monospace; color:#ff9a2e; letter-spacing:.12em;
+           text-shadow:0 0 6px rgba(255,120,20,.8); opacity:.85; pointer-events:none; }
+  #ui { position:fixed; left:0; right:0; top:0; display:flex; gap:8px; padding:max(10px,env(safe-area-inset-top)) 12px 10px; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+  #ui a, #ui button { pointer-events:auto; font:inherit; font-size:14px; color:#f3ead8; background:rgba(20,16,12,.55); border:1px solid rgba(243,234,216,.25);
+           border-radius:999px; padding:8px 14px; text-decoration:none; cursor:pointer; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  #ui .r { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  #hint { position:fixed; left:50%; bottom:13vh; transform:translateX(-50%); font-size:14px; background:rgba(20,16,12,.6); padding:8px 16px; border-radius:999px;
+          opacity:0; transition:opacity .8s ease; pointer-events:none; white-space:nowrap; }
+  #joy { position:fixed; left:max(22px,env(safe-area-inset-left)); bottom:max(26px,env(safe-area-inset-bottom)); width:116px; height:116px; border-radius:50%;
+         background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.25); display:none; touch-action:none; }
+  #joy i { position:absolute; left:38px; top:38px; width:40px; height:40px; border-radius:50%; background:rgba(243,234,216,.55); }
+  body.touch.walk #joy { display:block; }
+  #load { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-size:16px; color:#cbbfa8; transition:opacity .8s; }
+</style>
+</head>
+<body>
+<div id="load">거실로 가는 중…</div>
+<div id="frame"></div>
+<div id="title"><b>1996년 9월 29일, 온천동 거실</b><span>사진 속으로 들어가 봅니다</span></div>
+<div id="stamp">'96 9 29</div>
+<div id="ui">
+  <a href="index.html">← 처음으로</a>
+  <div class="r"><button id="home">📷 사진 자리로</button><button id="tour">▶ 둘러보기</button></div>
+</div>
+<div id="hint"></div>
+<div id="joy"><i></i></div>
+
+<script type="module">
+import * as THREE from './room/three.module.min.js';
+
+// ---------- photo camera (the 1996 compact camera) ----------
+const HFOV = 55, TH = Math.tan(THREE.MathUtils.degToRad(HFOV / 2)), PH_AR = 976 / 688, TV = TH / PH_AR;
+const PHOTO_VFOV = THREE.MathUtils.radToDeg(2 * Math.atan(TV));
+const FLOOR = -0.90, CEIL = 1.45, WALL_Z = -3.62, LEFT_X = -2.05, RIGHT_X = 2.75, FRONT_Z = 2.2;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+const camera = new THREE.PerspectiveCamera(PHOTO_VFOV, innerWidth / innerHeight, 0.05, 30);
+camera.rotation.order = 'YXZ';
+
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0x8a7a66, 2.2));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.4); sun.position.set(-3, 2, 1); scene.add(sun);
+
+const texL = new THREE.TextureLoader();
+const loadTex = u => new Promise(r => texL.load(u, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; r(t); }));
+const loadImg = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+
+// ---------- projective material: paints the empty-sofa photo onto my geometry from the photo camera ----------
+function projMat(map, fallback, opts = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, fb: { value: new THREE.Color(fallback) }, th: { value: TH }, tv: { value: TV },
+                fbTex: { value: opts.fbTex || null }, useFbTex: { value: opts.fbTex ? 1 : 0 }, rep: { value: opts.rep || new THREE.Vector2(1, 1) }, sh: { value: opts.shade || 0 } },
+    vertexShader: `
+      varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+      void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv;
+                   gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform sampler2D fbTex; uniform int useFbTex; uniform vec2 rep; uniform float sh; uniform vec3 fb; uniform float th, tv;
+      varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+      void main(){
+        vec3 base = fb;
+        if (useFbTex == 1) base *= texture2D(fbTex, vUv * rep).rgb;
+        vec3 n = normalize(vN); base *= mix(1., 0.55 + 0.6 * max(dot(n, normalize(vec3(-0.5, 0.8, 0.6))), 0.), sh);
+        vec3 col = base;
+        float facing = dot(normalize(vN), normalize(-vW));
+        if (vW.z < -0.05 && (facing > 0.02 || sh > 0.5)) {
+          vec2 uv = vec2(0.5 + 0.5 * (vW.x / -vW.z) / th, 0.5 + 0.5 * (vW.y / -vW.z) / tv);
+          float e = min(min(uv.x, 1. - uv.x), min(uv.y, 1. - uv.y));
+          float k = smoothstep(0.0, 0.035, e) * mix(smoothstep(0.02, 0.25, facing), 1., sh);
+          if (e > 0.) col = mix(base, texture2D(map, uv).rgb, k);
+        }
+        gl_FragColor = vec4(col, 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// ---------- canvas textures for the parts I model ----------
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const noise = (g, w, h, a, n) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
+const wallGrain = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); noise(g, w, h, .018, 2500); });
+const jangpan = canvasTex(512, 512, (g, w, h) => {          // 장판: yellowish vinyl floor with faint square seams
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(120,80,30,${Math.random() * .06})`; g.lineWidth = 1 + Math.random() * 3; g.beginPath();
+    const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w * .3, y + 8, w * .6, y - 8, w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(90,60,20,.07)'; g.lineWidth = 1.5; g.strokeRect(1, 1, w - 2, h - 2); noise(g, w, h, .03, 6000);
+});
+const leather = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); noise(g, w, h, .12, 7000); });
+
+// ---------- build ----------
+const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); return m; };
+function plane(w, h, mat, pos, rotY = 0, rotX = 0, segs = 1) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, segs, segs), mat); m.position.copy(pos); m.rotation.set(rotX, rotY, 0, 'YXZ'); scene.add(m); return m;
+}
+// sofa as an extruded side profile (z,y), x from x0 to x1
+function sofa(x0, x1, prof, mat) {
+  const s = new THREE.Shape(); prof.forEach(([z, y], i) => i ? s.lineTo(z, y) : s.moveTo(z, y));
+  const g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false, curveSegments: 6 });
+  g.rotateY(Math.PI / 2); g.translate(x0, 0, 0);     // shape (dist,y) -> world (x0..x1, y, -dist)
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+}
+function decodeDepth(img, lo, hi) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, img.width, img.height).data, out = new Float32Array(img.width * img.height);
+  for (let i = 0; i < out.length; i++) out[i] = lo + (d[i * 4] * 256 + d[i * 4 + 1]) / 65535 * (hi - lo);
+  return { w: img.width, h: img.height, d: out };
+}
+
+const [meta, bgTex, fgTex, fgDepthImg] = await Promise.all([
+  fetch('room/meta.json').then(r => r.json()), loadTex('room/bg.jpg'), loadTex('room/fg.webp'), loadImg('room/fg_depth.png')]);
+
+const WALL = 0xe4e3de, FLOORC = 0xd9c7a2, LEATHER = 0x22292b;
+const wallMat = projMat(bgTex, WALL, { fbTex: wallGrain, rep: new THREE.Vector2(3, 3) });
+const floorMat = new THREE.MeshBasicMaterial({ color: FLOORC, map: jangpan }); jangpan.repeat.set(6, 6);
+const sofaMat = projMat(bgTex, LEATHER, { fbTex: leather, rep: new THREE.Vector2(2, 2), shade: 1 });
+
+// room shell
+const RW = RIGHT_X - LEFT_X, RD = FRONT_Z - WALL_Z, RH = CEIL - FLOOR, CX = (LEFT_X + RIGHT_X) / 2, CZ = (WALL_Z + FRONT_Z) / 2;
+plane(RW, RH, wallMat, new THREE.Vector3(CX, (FLOOR + CEIL) / 2, WALL_Z), 0, 0, 40);                       // back wall (photo)
+const floor = plane(RW, RD, floorMat, new THREE.Vector3(CX, FLOOR, CZ), 0, -Math.PI / 2, 40);              // floor
+const sideWall = new THREE.MeshBasicMaterial({ color: 0xdedbd2, map: wallGrain });
+plane(RD, RH, sideWall, new THREE.Vector3(LEFT_X, (FLOOR + CEIL) / 2, CZ), Math.PI / 2);
+plane(RD, RH, sideWall, new THREE.Vector3(RIGHT_X, (FLOOR + CEIL) / 2, CZ), -Math.PI / 2);
+plane(RW, RH, sideWall, new THREE.Vector3(CX, (FLOOR + CEIL) / 2, FRONT_Z), Math.PI);
+plane(RW, RD, new THREE.MeshBasicMaterial({ color: 0xf2f0ea, map: wallGrain }), new THREE.Vector3(CX, CEIL, CZ), 0, Math.PI / 2);
+// baseboards
+const mold = new THREE.MeshLambertMaterial({ color: 0x6b4a2e });
+box(0.02, 0.08, RD, mold, LEFT_X + 0.01, FLOOR + 0.04, CZ); box(0.02, 0.08, RD, mold, RIGHT_X - 0.01, FLOOR + 0.04, CZ);
+box(RW, 0.08, 0.02, mold, CX, FLOOR + 0.04, FRONT_Z - 0.01);
+
+// sofas (my proxies; the photo paints them)
+const L = [[2.58, FLOOR], [2.60, -0.60], [2.70, -0.55], [3.12, -0.47], [3.18, -0.30], [3.24, 0.02], [3.34, 0.07], [3.50, 0.03], [3.56, FLOOR]];
+sofa(-1.62, 0.36, L, sofaMat);
+const R = [[2.70, FLOOR], [2.72, -0.57], [2.82, -0.52], [3.20, -0.45], [3.26, -0.28], [3.30, 0.03], [3.40, 0.08], [3.54, 0.04], [3.58, FLOOR]];
+sofa(0.36, 2.62, R, sofaMat);
+const ARM = h => [[0, FLOOR], [0, h - 0.06], [0.06, h], [0.84, h], [0.92, h - 0.06], [0.92, FLOOR]];
+function arm(x0, x1, z0, h) { const a = ARM(h).map(([z, y]) => [z0 + z, y]); sofa(x0, x1, a, sofaMat); }
+arm(-1.62, -1.36, 2.56, -0.36);      // left arm of the left sofa
+arm(0.06, 0.40, 2.56, -0.38);        // right arm of the left sofa
+arm(0.40, 0.78, 2.68, -0.36);        // left arm of the right sofa
+arm(2.40, 2.66, 2.68, -0.36);        // far right arm (outside the photo)
+
+// the family: relief mesh from the original photo
+{
+  const D = decodeDepth(fgDepthImg, meta.fg.depth[0], meta.fg.depth[1]);
+  const NX = 300, NY = Math.round(NX / PH_AR);
+  const g = new THREE.PlaneGeometry(1, 1, NX, NY), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i), v = 1 - uv.getY(i);
+    const px = Math.min(D.w - 1, Math.round(u * (D.w - 1))), py = Math.min(D.h - 1, Math.round(v * (D.h - 1)));
+    const z = D.d[py * D.w + px];
+    p.setXYZ(i, (u - 0.5) * 2 * TH * z, (0.5 - v) * 2 * TV * z, -z);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: fgTex, alphaTest: 0.5, side: THREE.DoubleSide }));
+  scene.add(m);
+}
+
+// ---------- things outside the photo, modeled by hand ----------
+// balcony glass doors with daylight and sheer curtains on the left wall
+{
+  const z0 = -0.2, w = 2.6, h = 2.05, y = FLOOR + h / 2 + 0.05;
+  plane(w, h, new THREE.MeshBasicMaterial({ color: 0xfdfcf6 }), new THREE.Vector3(LEFT_X + 0.015, y, z0), Math.PI / 2);
+  const fr = new THREE.MeshLambertMaterial({ color: 0xc9c4b8 });
+  box(0.06, 0.06, w, fr, LEFT_X + 0.04, y + h / 2, z0); box(0.06, 0.06, w, fr, LEFT_X + 0.04, y - h / 2, z0);
+  for (const dz of [-w / 2, -w / 4, 0, w / 4, w / 2]) box(0.06, h, 0.05, fr, LEFT_X + 0.04, y, z0 + dz);
+  const sheer = canvasTex(256, 64, (g, W, H) => { for (let x = 0; x < W; x++) { const s = 0.75 + 0.25 * Math.sin(x / 6); g.fillStyle = `rgba(255,252,240,${0.55 * s})`; g.fillRect(x, 0, 1, H); } });
+  const cm = new THREE.MeshLambertMaterial({ map: sheer, transparent: true, side: THREE.DoubleSide, emissive: 0x302c24 });
+  for (const s of [-1, 1]) { const c = plane(0.9, h + 0.1, cm, new THREE.Vector3(LEFT_X + 0.14, y, z0 + s * (w / 2 - 0.4)), Math.PI / 2); }
+  const glow = new THREE.PointLight(0xfff3dd, 6, 6, 1.5); glow.position.set(LEFT_X + 0.6, y + 0.3, z0); scene.add(glow);
+}
+// 1996 September calendar on the left wall, between the sofa and the balcony
+{
+  const cal = canvasTex(360, 520, (g, w, h) => {
+    g.fillStyle = '#faf7ee'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7a1f1f'; g.fillRect(0, 0, w, 210);
+    g.fillStyle = '#fff'; g.font = 'bold 54px serif'; g.textAlign = 'center'; g.fillText('1996', w / 2, 92);
+    g.font = 'bold 120px serif'; g.fillText('9', w / 2, 196);
+    const days = ['일', '월', '화', '수', '목', '금', '토']; g.font = 'bold 22px sans-serif';
+    days.forEach((d, i) => { g.fillStyle = i ? '#333' : '#c22'; g.fillText(d, 30 + i * 50, 248); });
+    g.font = '24px sans-serif';
+    for (let d = 1; d <= 30; d++) { const k = d - 1, x = 30 + (k % 7) * 50, y = 290 + Math.floor(k / 7) * 46;   // 1996-09-01 was a Sunday
+      g.fillStyle = k % 7 === 0 || d === 26 || d === 27 || d === 28 ? '#c22' : '#333'; g.fillText(d, x, y);
+      if (d === 29) { g.strokeStyle = '#d11'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 8, 22, 18, 0, 0, 7); g.stroke(); } }
+  });
+  plane(0.42, 0.6, new THREE.MeshLambertMaterial({ map: cal }), new THREE.Vector3(LEFT_X + 0.012, 0.55, -2.35), Math.PI / 2);
+}
+// round fluorescent ceiling light
+{
+  const l = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  l.position.set(CX, CEIL - 0.04, -0.6); scene.add(l);
+  const pl = new THREE.PointLight(0xffffff, 4, 8, 1.2); pl.position.set(CX, CEIL - 0.3, -0.6); scene.add(pl);
+}
+// low wooden cabinet + CRT television on the front wall, playing the sofa clip from 1996
+{
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.55 });
+  const cz = FRONT_Z - 0.25;
+  box(1.9, 0.48, 0.48, wood, 0.2, FLOOR + 0.24, cz);
+  for (const dx of [-0.47, 0.47]) box(0.86, 0.38, 0.01, new THREE.MeshStandardMaterial({ color: 0x744a28, roughness: .5 }), 0.2 + dx, FLOOR + 0.24, cz - 0.245);
+  const shell = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.4 });
+  box(0.74, 0.58, 0.55, shell, 0.2, FLOOR + 0.48 + 0.29, cz + 0.02);
+  const vid = document.createElement('video'); Object.assign(vid, { src: 'clip/c6.mp4', muted: true, loop: true, playsInline: true, autoplay: true });
+  vid.setAttribute('playsinline', ''); vid.play().catch(() => {});
+  addEventListener('pointerdown', () => vid.play().catch(() => {}), { once: true });
+  const vt = new THREE.VideoTexture(vid); vt.colorSpace = THREE.SRGBColorSpace;
+  const scr = plane(0.6, 0.44, new THREE.MeshBasicMaterial({ map: vt, color: 0xdddddd }), new THREE.Vector3(0.2, FLOOR + 0.77, cz - 0.255), Math.PI);
+  box(0.12, 0.05, 0.02, new THREE.MeshBasicMaterial({ color: 0x55ee66 }), 0.47, FLOOR + 0.52, cz - 0.255);   // power lamp
+  const ant = new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: .8, roughness: .3 });
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.5), ant); r.position.set(0.2 + s * 0.12, FLOOR + 1.27, cz + 0.05); r.rotation.z = s * -0.5; scene.add(r); }
+}
+
+// ---------- camera control ----------
+const S = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, keys = {};
+let mode = 'intro', tAnim = null, fovT = PHOTO_VFOV;
+const fitPhotoFov = () => { const a = innerWidth / innerHeight; return a >= PH_AR ? PHOTO_VFOV : THREE.MathUtils.radToDeg(2 * Math.atan(TH / a)); };
+const walkFov = () => innerWidth / innerHeight >= 1 ? 62 : 78;
+const BX = [LEFT_X + 0.45, RIGHT_X - 0.6], BZ = [-1.75, FRONT_Z - 0.75];
+const clampPos = () => { S.x = THREE.MathUtils.clamp(S.x, ...BX); S.z = THREE.MathUtils.clamp(S.z, ...BZ); S.pitch = THREE.MathUtils.clamp(S.pitch, -1.0, 0.9); };
+
+function frameBox() {   // the photo's rectangle on screen when standing in the photo spot
+  const f = document.getElementById('frame'), a = innerWidth / innerHeight;
+  let w = innerWidth, h = innerHeight;
+  const vf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), hf = vf * a;
+  w = innerWidth * TH / hf; h = innerHeight * TV / vf;
+  Object.assign(f.style, { left: (innerWidth - w) / 2 + 'px', top: (innerHeight - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+}
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; if (mode === 'intro') camera.fov = fovT = fitPhotoFov(); camera.updateProjectionMatrix(); frameBox(); }
+addEventListener('resize', resize);
+
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function animateTo(keyframes, fovTo, done) {   // keyframes: [{x,z,yaw,pitch,t(sec)}]
+  const from = { ...S }, start = performance.now(), fov0 = camera.fov;
+  const total = keyframes.reduce((a, k) => a + k.t, 0);
+  tAnim = now => {
+    let el = (now - start) / 1000, prev = from;
+    for (const k of keyframes) { if (el <= k.t) { const e = ease(el / k.t); for (const p of ['x', 'z', 'yaw', 'pitch']) S[p] = prev[p] + ((k[p] ?? prev[p]) - prev[p]) * e;
+        camera.fov = fov0 + (fovTo - fov0) * Math.min(1, ((now - start) / 1000) / total); camera.updateProjectionMatrix(); return; }
+      el -= k.t; prev = { ...prev, ...k }; }
+    Object.assign(S, prev); camera.fov = fovTo; camera.updateProjectionMatrix(); tAnim = null; done && done();
+  };
+}
+const hint = document.getElementById('hint');
+function showHint() {
+  hint.textContent = matchMedia('(pointer:coarse)').matches ? '화면을 끌어 둘러보고, 왼쪽 아래 동그라미로 걸어 보세요' : '마우스로 끌어 둘러보고, W A S D 또는 방향키로 걸어 보세요';
+  hint.style.opacity = 1; setTimeout(() => hint.style.opacity = 0, 5000);
+}
+function startWalk() { mode = 'walk'; document.body.classList.add('walk'); showHint(); }
+function intro() {
+  mode = 'intro'; Object.assign(S, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); camera.fov = fitPhotoFov(); camera.updateProjectionMatrix(); frameBox();
+  const fr = document.getElementById('frame'), ti = document.getElementById('title');
+  fr.style.opacity = 1; ti.style.opacity = 1;
+  setTimeout(() => { fr.style.opacity = 0; }, 2600);
+  setTimeout(() => { ti.style.opacity = 0;
+    animateTo([{ z: -0.9, x: 0.15, t: 3.2 }, { x: -0.8, z: -1.2, yaw: -0.5, t: 3 }, { x: 1.1, z: -1.4, yaw: 0.55, pitch: -0.08, t: 4 }, { x: 0.2, z: 0.3, yaw: 0, pitch: 0, t: 3 }], walkFov(), startWalk);
+  }, 3400);
+}
+function tour() {
+  mode = 'intro';
+  animateTo([{ x: -0.9, z: 0.2, yaw: 1.2, pitch: 0.05, t: 3 }, { x: -1.0, z: -1.4, yaw: 1.4, pitch: 0, t: 2.5 }, { x: 0.4, z: -1.6, yaw: 0, pitch: -0.15, t: 3 },
+             { x: 1.6, z: -1.2, yaw: 0.8, t: 3 }, { x: 0.6, z: 0.9, yaw: Math.PI * 0.98, pitch: -0.05, t: 4 }, { x: 0.2, z: 0.4, yaw: 0, pitch: 0, t: 3.5 }], walkFov(), startWalk);
+}
+document.getElementById('home').onclick = () => { mode = 'intro'; animateTo([{ x: 0, z: 0, yaw: 0, pitch: 0, t: 2.2 }], fitPhotoFov(), () => {
+  const fr = document.getElementById('frame'); frameBox(); fr.style.opacity = 1; setTimeout(() => { fr.style.opacity = 0; mode = 'walk'; }, 2600); }); };
+document.getElementById('tour').onclick = tour;
+
+// look by dragging
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId || mode !== 'walk') return;
+  const k = 0.0042 * camera.fov / 60; S.yaw += (e.clientX - drag.x) * k; S.pitch += (e.clientY - drag.y) * k; drag.x = e.clientX; drag.y = e.clientY;
+});
+renderer.domElement.addEventListener('pointerup', () => drag = null);
+addEventListener('keydown', e => { keys[e.code] = true; }); addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('wheel', e => { if (mode !== 'walk') return; S.x += Math.sin(S.yaw) * e.deltaY * -0.002; S.z += -Math.cos(S.yaw) * e.deltaY * -0.002; clampPos(); }, { passive: true });
+// joystick for phones
+const joy = document.getElementById('joy'), knob = joy.firstElementChild, J = { x: 0, y: 0, id: null };
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+joy.addEventListener('pointerdown', e => { J.id = e.pointerId; joy.setPointerCapture(e.pointerId); jm(e); e.stopPropagation(); });
+const jm = e => { if (J.id !== e.pointerId) return; const r = joy.getBoundingClientRect(); let dx = e.clientX - r.left - 58, dy = e.clientY - r.top - 58; const l = Math.hypot(dx, dy); if (l > 40) { dx *= 40 / l; dy *= 40 / l; } J.x = dx / 40; J.y = dy / 40; knob.style.transform = `translate(${dx}px,${dy}px)`; };
+joy.addEventListener('pointermove', jm);
+const jEnd = () => { J.id = null; J.x = J.y = 0; knob.style.transform = ''; };
+joy.addEventListener('pointerup', jEnd); joy.addEventListener('pointercancel', jEnd);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (tAnim) tAnim(now);
+  else if (mode === 'walk') {
+    let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - J.y;
+    let s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + J.x;
+    if (keys.ArrowLeft) S.yaw -= dt * 1.3; if (keys.ArrowRight) S.yaw += dt * 1.3;
+    const sp = 1.1 * dt;
+    S.x += (Math.sin(S.yaw) * f + Math.cos(S.yaw) * s) * sp; S.z += (-Math.cos(S.yaw) * f + Math.sin(S.yaw) * s) * sp; clampPos();
+  }
+  camera.position.set(S.x, S.y, S.z); camera.rotation.set(-S.pitch, -S.yaw, 0);
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+document.getElementById('load').style.opacity = 0;
+resize(); intro(); requestAnimationFrame(frame);
+window.__room = { S, camera, scene, setMode: m => { mode = m; tAnim = null; } };
+</script>
+</body>
+</html>
