@@ -78,6 +78,7 @@ video.clip { opacity:0; transition:opacity 1.2s ease; }
 .mosaic { position:absolute; inset:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(max(14vw,110px), 1fr));
   grid-auto-rows:max(10vw, 80px); gap:4px; padding:4px; opacity:0; transition:opacity 2s ease; }
 .mosaic img { width:100%; height:100%; object-fit:cover; filter:brightness(.55); }
+.capOff .cap { opacity:0; transition:opacity 1s; }
 .mosaicOn .mosaic { opacity:1; } .mosaicOn .pile { opacity:0; transition:opacity 1.5s; }
 /* then & now */
 .duo { position:absolute; inset:0; display:flex; gap:2vw; justify-content:center; align-items:center; padding:6vh 4vw 26vh; }
@@ -133,7 +134,7 @@ body.debug #dbg { display:flex; }
 //   color (colorized image, revealed at colorAt), clip (video, at clipAt), back (photo back, flipped at flipAt)
 const GALLERY = ['v01','v02','v03','v04','v05','v06','v07','v08','v09','v10','v11','v12','v13','v14','v15','v16','v17','v18','v19','v20',
   'v21','v22','v23','v24','v25','v26','v27','v28','v29','v32','v33','v34','v35','v36','v37','v38','v39','v40','v41','v42','v43','v44',
-  'v45','v46','v47','v48','v49','v50'];
+  'v45','v46','v47','v48','v49','v50','v52'];
 const S = [
  {t:'cover'},
  {t:'text', lines:[[0,'2008년 12월, 금혼식.'],[1,'막내아들 호진이 만든 작은 슬라이드가 있었습니다.'],[2,'그로부터 18년.'],[3,'그 이야기를 다시 꺼내어,'],[3,'이어서 씁니다.','big']]},
@@ -203,9 +204,9 @@ const S = [
  {t:'photo', img:'s57', ar:1163/789, year:'2004', sub:'미국',
   lines:[[0,'2004년, 누나가 미국으로 발령이 나고'],[0,'부모님을 미국으로 초빙하여 모십니다.'],[1,'승혜는 미국에서 공부하고 있습니다.']]},
  {t:'photo', img:'s58', ar:1193/809, year:'2004', sub:'그랜드캐니언', lines:[[0,'그랜드캐니언입니다.'],[1,'멋지네요!!','big']]},
- {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', ov:{img:'s60x', x:47.25, y:16.89, w:8.21, h:15.49}, ovAt:2,
+ {t:'photo', img:'s60', ar:1211/677, year:'2008', sub:'가족 단체사진', color:'s60s', colorAt:2,
   lines:[[0,'2008년 초, 형의 제안으로 가족 단체사진을 찍습니다.'],[0,'오랜만에 가족이 다 모였습니다.'],[1,'승혜가 보이지 않습니다.','q'],[2,'승혜가 미국에서 왔군요!','a']]},
- {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60'},
+ {t:'text', lines:[[0,'금혼식 50주년 기념식 이틀 전,'],[0,'부모님께서 매우 기뻐하십니다.'],[1,'아버님 어머님, 항상 건강하게'],[1,'만수무강하시기를 온 가족이 빕니다.'],[2,'아버지 어머니! 사랑합니다!!!','big'],[3,'— 2008. 12. 26 금혼식, 막내아들 호진 —','s']], bg:'s60s'},
 
  {t:'text', music:2, lines:[[0,'그리고,','big'],[1,'18년이 흘렀습니다.','big']]},
  {t:'gallery', lines:[[0,'2008 — 2026','s'],[1,'두 분은 할아버지 할머니가 되고, 아이들은 어른이 되고,'],[1,'식탁은 해마다 조금씩 더 길어졌습니다.']]},
@@ -226,7 +227,7 @@ function stepsOf(d) {
   let n = 0;
   (d.lines || []).forEach(l => n = Math.max(n, l[0]));
   ['colorAt', 'clipAt', 'flipAt', 'ovAt'].forEach(k => { if (d[k] != null) n = Math.max(n, d[k]); });
-  if (d.t === 'gallery') n = Math.max(n, 2);
+  if (d.t === 'gallery') n = Math.max(n, GALLERY.length);   // one step per photo, then the wall
   return n + 1;
 }
 
@@ -301,31 +302,37 @@ function apply() {
   schedule();
 }
 
-// polaroids pile up, then the wall of all photos
-let gTimer = null;
+// one polaroid per step (photo k = step k), the last few stay underneath; the step after the last photo shows the wall
+const PILE = 5;
+const rnd = (k, n) => { const x = Math.sin(k * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+function polPose(k) {   // same pose for the same photo, so going back looks the same
+  const rot = +(rnd(k, 1) * 12 - 6).toFixed(1), dx = +(rnd(k, 2) * 24 - 12).toFixed(1), dy = +(rnd(k, 3) * 8 - 4).toFixed(1);
+  return {rest: `translate(-50%,-50%) translate(${dx}vw,${dy}vh) rotate(${rot}deg)`,
+          from: `translate(-50%,-40%) translate(${dx}vw,${dy + 30}vh) rotate(${rot * 2}deg)`};
+}
 function gallery(s, st) {
   const pile = s.querySelector('.pile');
-  clearInterval(gTimer);
-  if (st >= 2) { s.classList.add('mosaicOn'); return; }
+  s.classList.toggle('capOff', st >= 3 && st < GALLERY.length);
+  if (st >= GALLERY.length) { s.classList.add('mosaicOn'); return; }
   s.classList.remove('mosaicOn');
-  if (st === 0 && pile.childElementCount === 0) {
-    let k = 0;
-    const add = () => {
-      if (k >= GALLERY.length || cur !== els.indexOf(s)) return clearInterval(gTimer);
-      const p = el('div', 'pol'); const im = Object.assign(el('img'), {src: src(GALLERY[k]), alt: ''}); p.append(im);
-      const rot = +(Math.random() * 14 - 7).toFixed(1), dx = +(Math.random() * 30 - 15).toFixed(1), dy = +(Math.random() * 10 - 5).toFixed(1);
-      p.style.transform = `translate(-50%,-40%) translate(${dx}vw,${dy + 30}vh) rotate(${rot * 2}deg)`;
-      pile.append(p); requestAnimationFrame(() => requestAnimationFrame(() => { p.classList.add('in'); p.style.transform = `translate(-50%,-50%) translate(${dx}vw,${dy}vh) rotate(${rot}deg)`; }));
-      if (pile.childElementCount > 6) pile.firstElementChild.remove();
-      k++;
-    };
-    add(); gTimer = setInterval(add, 1700);
+  [...pile.children].forEach(p => { const k = +p.dataset.k; if (k > st || k < st - PILE) p.remove(); });
+  for (let k = Math.max(0, st - PILE); k <= st; k++) {
+    if (pile.querySelector(`[data-k="${k}"]`)) continue;
+    const p = el('div', 'pol'); p.dataset.k = k;
+    p.append(Object.assign(el('img'), {src: src(GALLERY[k]), alt: ''}));
+    const pose = polPose(k), fresh = k === st;
+    p.style.transform = fresh ? pose.from : pose.rest;
+    if (!fresh) p.classList.add('in');
+    const after = [...pile.children].find(q => +q.dataset.k > k);
+    pile.insertBefore(p, after || null);
+    if (fresh) { void p.offsetWidth; p.classList.add('in'); p.style.transform = pose.rest; }
   }
+  [st + 1, st + 2].forEach(k => { if (GALLERY[k]) new Image().src = src(GALLERY[k]); });
 }
 
 function dur(d, st) {
   if (d.t === 'cover') return null;
-  if (d.t === 'gallery') return st === 0 ? 1700 * 8 : st === 1 ? 1700 * (GALLERY.length - 8) : 9000;
+  if (d.t === 'gallery') return st === 0 ? 4200 : st < GALLERY.length ? 2700 : 9000;
   if (d.t === 'end') return null;
   if (d.t === 'chap') return 4200;
   const txt = (d.lines || []).filter(l => l[0] === st).map(l => l[1]).join('');
@@ -347,7 +354,7 @@ function go(i, st = 0) {
   if (cur >= 0 && cur !== i) {
     const old = els[cur]; old.classList.remove('on');
     const v = old.querySelector('video'); if (v) setTimeout(() => v.pause(), 1200);
-    if (S[cur].t === 'gallery') { clearInterval(gTimer); setTimeout(() => { old.querySelector('.pile').innerHTML = ''; old.classList.remove('mosaicOn'); }, 1200); }
+    if (S[cur].t === 'gallery') { setTimeout(() => { old.querySelector('.pile').innerHTML = ''; old.classList.remove('mosaicOn'); }, 1200); }
     old.querySelectorAll('.kb').forEach(k => { k.style.animation = 'none'; void k.offsetWidth; k.style.animation = ''; });
   }
   cur = i; step = st;
@@ -411,7 +418,7 @@ addEventListener('keydown', e => {
 });
 
 // ---------- debug: jump to any slide (?debug, #장번호, or the D key) ----------
-const VERSION = '2026-12-13 v4';
+const VERSION = '2026-12-13 v5';
 let debug = false;
 const dSel = document.getElementById('dSel');
 function label(d, i) {
